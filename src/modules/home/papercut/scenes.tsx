@@ -44,7 +44,14 @@ interface PaperLayer {
   // Seconds into the loop to start at, so layers don't move in lockstep.
   delay?: number;
   shadow?: boolean;
+  // The layer's art, drawn in one SVG in the 1440x810 frame. null when the
+  // layer only has `html`.
   node: ReactNode;
+  // HTML laid over the art in the same frame (positioned in % of it). For
+  // small parts that animate on their own: animating an element inside an
+  // SVG can't run on the compositor, so the page did style and paint work
+  // every frame for it; an HTML box animated by transform costs nothing.
+  html?: ReactNode;
 }
 
 // Scene coordinates (1440x810 viewBox) -> transform-origin percentages.
@@ -96,7 +103,8 @@ const flockLayer = (y: number, delay = 0): PaperLayer => ({
   motion: "fly",
   delay,
   shadow: false,
-  node: <Flock y={y} />,
+  node: null,
+  html: <Flock y={y} />,
 });
 
 const ground = (

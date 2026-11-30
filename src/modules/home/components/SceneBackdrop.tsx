@@ -16,9 +16,11 @@ import {
   startTransition,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 
+import { useAmbientLoop } from "../hooks/ambientMotion";
 import { useMappedTransform } from "../hooks/useMappedTransform";
 import LayerArt from "../papercut/LayerArt";
 import { rasterFor } from "../papercut/raster";
@@ -85,6 +87,8 @@ function Layer({
 }: LayerProps) {
   const { depth, align = "xMidYMid", parts } = layer;
   const k = depth * motionScale;
+  const motionRef = useRef<HTMLDivElement>(null);
+  useAmbientLoop(motionRef, layer.motion, layer.delay);
   const shadowId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   // Nearer layers sweep further than far ones and the sky stays put, so the
   // pan reads as one camera moving through a single world.
@@ -133,13 +137,12 @@ function Layer({
       {/* Ambient motion animates this whole composited box (cheap on the
           GPU) rather than the SVG inside it (a repaint every frame). */}
       <div
-        className={layer.motion ? `paper-${layer.motion}` : undefined}
+        ref={motionRef}
         style={{
           position: "relative",
           width: "100%",
           height: "100%",
           transformOrigin: layer.origin,
-          animationDelay: layer.delay ? `${-layer.delay}s` : undefined,
         }}
       >
         {raster ? (
@@ -162,7 +165,7 @@ function Layer({
               userSelect: "none",
             }}
           />
-        ) : (
+        ) : parts.some((part) => part.node) ? (
           <svg
             viewBox={"0 0 1440 810"}
             preserveAspectRatio={
@@ -174,7 +177,8 @@ function Layer({
           >
             <LayerArt parts={parts} idPrefix={shadowId} />
           </svg>
-        )}
+        ) : null}
+        {layer.html}
       </div>
     </motion.div>
   );

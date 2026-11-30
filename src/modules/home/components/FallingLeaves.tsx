@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 
+import { AmbientMotionContext, startLoop } from "../hooks/ambientMotion";
 import { palette } from "../papercut/palette";
+import { rng } from "../papercut/primitives";
 
-interface FallingLeaf {
-  x: number;
-  y: number;
-  size: number;
-  speed: number;
-  sway: number;
-  phase: number;
-  spin: number;
-  angle: number;
-  color: string;
-}
+// A few cut-paper cocoa leaves drifting down over the scenes.
+//
+// Each leaf is a tiny static SVG moved by one Web Animation of its
+// transform, which the compositor runs without the main thread (see
+// hooks/ambientMotion.ts). This used to be a canvas redrawn from
+// requestAnimationFrame, which woke the main thread every frame while the
+// page sat still. The motion is the same: a steady fall, a side-to-side
+// sway, a slow spin with a wobble, and a flip on one axis (the tumble).
 
 const colors = [
   palette.leaf[1],
@@ -27,114 +26,120 @@ const colors = [
 const LEAF_D =
   "M0,0 C14,-17 44,-23 72,-13 C86,-7 96,-1 108,3 C96,9 85,14 72,17 C44,24 14,16 0,0 Z";
 const MIDRIB_D = "M2,0 C36,1 72,2 106,3";
-// Just under 33.3ms so a 60Hz display reliably draws every other frame.
-const FRAME_MS = 30;
+// The leaf plus its shadow (a dark copy 18 units lower) in leaf units.
+const VIEW = { x: -2, y: -25, width: 112, height: 70 };
+// The leaf turns about its stem end (0,0).
+const ORIGIN = `${((-VIEW.x / VIEW.width) * 100).toFixed(1)}% ${((-VIEW.y / VIEW.height) * 100).toFixed(1)}%`;
+// Keyframes per fall; linear in between.
+const STEPS = 120;
+const TAU = Math.PI * 2;
 
-function spawn(width: number, height: number, anywhere: boolean): FallingLeaf {
-  return {
-    x: Math.random() * width,
-    y: anywhere ? Math.random() * height : -40,
-    size: 14 + Math.random() * 16,
-    speed: 0.35 + Math.random() * 0.55,
-    sway: 0.6 + Math.random() * 1.2,
-    phase: Math.random() * Math.PI * 2,
-    spin: (Math.random() - 0.5) * 0.02,
-    angle: Math.random() * Math.PI * 2,
-    color: colors[Math.floor(Math.random() * colors.length)],
-  };
+// Fixed, seeded leaves: the server and the browser render the same markup.
+// Narrow screens show the first few only (global.css), as before: about one
+// leaf per 90px of width.
+const COUNT = 14;
+const r = rng(907);
+const leaves = Array.from({ length: COUNT }, (_, i) => ({
+  // Spread across the width, jittered so they don't fall in columns.
+  left: ((i + 0.15 + r() * 0.7) / COUNT) * 100,
+  size: 14 + r() * 16,
+  // px per second (0.35-0.9px per 60fps frame).
+  speed: (0.35 + r() * 0.55) * 60,
+  // Sway amplitude in px.
+  sway: (0.6 + r() * 1.2) * 84,
+  // Spin in turns per second, either way.
+  spin: ((r() - 0.5) * 0.02 * 60) / TAU,
+  phase: r(),
+  color: colors[Math.floor(r() * colors.length)],
+}));
+
+// One fall from above the top edge to below the bottom, `height` px tall.
+// Every periodic part makes whole cycles per fall, so the loop is seamless.
+function fallKeyframes(leaf: (typeof leaves)[number], height: number) {
+  const distance = height + 80;
+  const duration = distance / leaf.speed;
+  const cycles = (period: number) => Math.max(1, Math.round(duration / period));
+  const sways = cycles(8.8);
+  const wobbles = cycles(10);
+  const tumbles = cycles(5.65);
+  const turns = Math.round(leaf.spin * duration);
+  const p = leaf.phase * TAU;
+  const keyframes: Keyframe[] = [];
+  for (let i = 0; i <= STEPS; i++) {
+    const u = i / STEPS;
+    const x = leaf.sway * Math.cos(TAU * sways * u + p);
+    const y = -40 + u * distance;
+    const angle = 360 * turns * u + 22 * Math.sin(TAU * wobbles * u + p);
+    const flip = Math.cos(TAU * tumbles * u + p);
+    keyframes.push({
+      transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(1)}deg) scaleY(${flip.toFixed(3)})`,
+    });
+  }
+  return { keyframes, duration };
 }
 
-// A few cut-paper cocoa leaves drifting down over the scenes.
 function FallingLeaves() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const enabled = useContext(AmbientMotionContext);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const leafPath = new Path2D(LEAF_D);
-    const midribPath = new Path2D(MIDRIB_D);
-    let width = 0;
-    let height = 0;
-    let leaves: FallingLeaf[] = [];
-    let frame = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(16, width / 90));
-      leaves = Array.from({ length: count }, () => spawn(width, height, true));
+    const container = containerRef.current;
+    if (!container || !enabled) return;
+    let stops: (() => void)[] = [];
+    const start = () => {
+      stops.forEach((stop) => stop());
+      const height = container.clientHeight;
+      stops = Array.from(container.children)
+        .map((element, i) => {
+          // Leaves hidden on narrow screens don't animate at all.
+          if (getComputedStyle(element).display === "none") return null;
+          const { keyframes, duration } = fallKeyframes(leaves[i], height);
+          return startLoop(element, keyframes, {
+            duration,
+            delay: leaves[i].phase * duration,
+          });
+        })
+        .filter((stop) => stop !== null);
     };
-
-    let lastDraw = 0;
-    const draw = (time: number) => {
-      // ~30fps is plenty for leaves drifting at under 1px a frame, and halves
-      // what the canvas costs the whole time the page is open.
-      if (time - lastDraw < FRAME_MS) {
-        frame = requestAnimationFrame(draw);
-        return;
-      }
-      const steps = lastDraw ? Math.min(3, (time - lastDraw) / 16.7) : 1;
-      lastDraw = time;
-      ctx.clearRect(0, 0, width, height);
-      for (const leaf of leaves) {
-        // Movement is per 60fps frame; `steps` keeps the speed the same at 30.
-        leaf.y += leaf.speed * steps;
-        leaf.x += Math.sin(time / 1400 + leaf.phase) * leaf.sway * steps;
-        leaf.angle +=
-          (leaf.spin + Math.cos(time / 1600 + leaf.phase) * 0.004) * steps;
-        if (leaf.y > height + 40)
-          Object.assign(leaf, spawn(width, height, false));
-
-        const s = leaf.size / 100;
-        ctx.save();
-        ctx.translate(leaf.x, leaf.y);
-        ctx.rotate(leaf.angle);
-        // Flip on one axis over time so leaves look like they tumble.
-        ctx.scale(s, s * Math.cos(time / 900 + leaf.phase));
-        // Offset dark copy as the shadow: canvas shadowBlur re-blurs every
-        // leaf on the CPU each frame.
-        ctx.fillStyle = "rgba(43, 26, 14, 0.14)";
-        ctx.translate(0, 18);
-        ctx.fill(leafPath);
-        ctx.translate(0, -18);
-        ctx.fillStyle = leaf.color;
-        ctx.fill(leafPath);
-        ctx.strokeStyle = "rgba(255,255,255,0.4)";
-        ctx.lineWidth = 2.5;
-        ctx.stroke(midribPath);
-        ctx.restore();
-      }
-      frame = requestAnimationFrame(draw);
-    };
-
-    resize();
-    frame = requestAnimationFrame(draw);
-    window.addEventListener("resize", resize);
+    start();
+    window.addEventListener("resize", start);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", start);
+      stops.forEach((stop) => stop());
     };
-  }, []);
+  }, [enabled]);
 
+  if (!enabled) return null;
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden={true}
-      style={{
-        position: "absolute",
-        inset: 0,
-        width: "100%",
-        height: "100%",
-        pointerEvents: "none",
-      }}
-    />
+    <div ref={containerRef} className={"falling-leaves"} aria-hidden={true}>
+      {leaves.map((leaf, i) => (
+        <div
+          key={i}
+          className={"falling-leaf"}
+          style={{ left: `${leaf.left.toFixed(2)}%`, transformOrigin: ORIGIN }}
+        >
+          <svg
+            viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
+            width={((leaf.size * VIEW.width) / 100).toFixed(1)}
+            height={((leaf.size * VIEW.height) / 100).toFixed(1)}
+            style={{ display: "block", overflow: "visible" }}
+          >
+            <path
+              d={LEAF_D}
+              transform={"translate(0,18)"}
+              fill={"rgba(43, 26, 14, 0.14)"}
+            />
+            <path d={LEAF_D} fill={leaf.color} />
+            <path
+              d={MIDRIB_D}
+              fill={"none"}
+              stroke={"rgba(255,255,255,0.4)"}
+              strokeWidth={2.5}
+            />
+          </svg>
+        </div>
+      ))}
+    </div>
   );
 }
 

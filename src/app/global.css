@@ -35,77 +35,12 @@
   animation: cocoa-cup-loader-steam 2.6s ease-in-out infinite;
 }
 
-@keyframes hero-scroll-line {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(200%);
-  }
-}
-
-.hero-scroll-line {
-  animation: hero-scroll-line 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-
-/* Home paper-cut scenes: ambient motion. Layer-level classes animate whole
-   composited boxes; flap/steam/firefly animate small SVG parts. */
-@keyframes paper-sway {
-  0%,
-  100% {
-    transform: rotate(-0.6deg);
-  }
-  50% {
-    transform: rotate(0.8deg);
-  }
-}
-
-@keyframes paper-leaf {
-  0%,
-  100% {
-    transform: rotate(-1.4deg);
-  }
-  50% {
-    transform: rotate(1.8deg);
-  }
-}
-
-@keyframes paper-drift {
-  from {
-    transform: translateX(-3%);
-  }
-  to {
-    transform: translateX(3%);
-  }
-}
-
-@keyframes paper-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes paper-fly {
-  from {
-    transform: translate(-10%, 2%);
-  }
-  50% {
-    transform: translate(55%, -3%);
-  }
-  to {
-    transform: translate(120%, 1%);
-  }
-}
-
-@keyframes paper-flap {
-  from {
-    transform: scaleY(1);
-  }
-  to {
-    transform: scaleY(0.3);
-  }
-}
-
+/* Home paper-cut scenes. The endless ambient motion -- swaying layers,
+   drifting clouds, flapping birds, falling leaves, the scroll hint -- runs
+   as Web Animations (modules/home/hooks/ambientMotion.ts), not CSS
+   animations: React's root listener for animationiteration made every CSS
+   loop wake the main thread. Steam and fireflies below only show in the
+   pre-rendered scene images (papercut/raster.ts), never live. */
 @keyframes paper-steam {
   0% {
     opacity: 0;
@@ -130,37 +65,6 @@
   }
 }
 
-.paper-sway {
-  animation: paper-sway 7s ease-in-out infinite;
-  will-change: transform;
-}
-
-.paper-leaf {
-  animation: paper-leaf 5.5s ease-in-out infinite;
-  will-change: transform;
-}
-
-.paper-drift {
-  animation: paper-drift 34s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.paper-spin {
-  animation: paper-spin 160s linear infinite;
-  will-change: transform;
-}
-
-.paper-fly {
-  animation: paper-fly 42s linear infinite;
-  will-change: transform;
-}
-
-.paper-flap {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: paper-flap 0.55s ease-in-out infinite alternate;
-}
-
 .paper-steam {
   transform-box: fill-box;
   transform-origin: bottom;
@@ -172,14 +76,35 @@
   animation: paper-firefly 2.8s ease-in-out infinite;
 }
 
-/* Home lite mode (hooks/useLiteMode.ts): the ambient motion stops, same as
-   under prefers-reduced-motion, so weak GPUs only composite the scenes. */
-.home-lite .paper-sway,
-.home-lite .paper-leaf,
-.home-lite .paper-drift,
-.home-lite .paper-spin,
-.home-lite .paper-fly,
-.home-lite .paper-flap,
+/* Home falling leaves (components/FallingLeaves.tsx). Each leaf waits above
+   the top edge until its animation takes over. */
+.falling-leaves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.falling-leaf {
+  position: absolute;
+  top: 0;
+  transform: translateY(-60px);
+}
+
+/* As many leaves as before on small screens: about one per 90px of width. */
+@media (max-width: 599.95px) {
+  .falling-leaf:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1099.95px) {
+  .falling-leaf:nth-child(n + 11) {
+    display: none;
+  }
+}
+
+/* Home lite mode (hooks/useLiteMode.ts) turns the ambient motion off. */
 .home-lite .paper-steam,
 .home-lite .paper-firefly {
   animation: none;
@@ -196,15 +121,12 @@
     opacity: 0.6;
   }
 
-  .hero-scroll-line,
-  .paper-sway,
-  .paper-leaf,
-  .paper-drift,
-  .paper-spin,
-  .paper-fly,
-  .paper-flap,
   .paper-steam,
   .paper-firefly {
     animation: none;
+  }
+
+  .falling-leaves {
+    display: none;
   }
 }

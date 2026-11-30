@@ -1,5 +1,6 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useRef } from "react";
 
+import { useAmbientLoop } from "../hooks/ambientMotion";
 import { palette as P, shade } from "./palette";
 
 type Point = readonly [number, number];
@@ -638,21 +639,53 @@ function Bird({
   s?: number;
   delay?: number;
 }) {
+  // HTML, not part of the layer's SVG: each bird is its own small box
+  // (layer `html`, see scenes.tsx) so the flap -- a transform on the box,
+  // hooks/ambientMotion.ts -- runs on the compositor. The box hugs the wing
+  // curve (its peak is 3s above y) plus the stroke, so its centre is where
+  // the old SVG flap's fill-box centre was.
+  const flapRef = useRef<HTMLDivElement>(null);
+  useAmbientLoop(flapRef, "flap", delay);
+  const pad = 1.5;
+  const box = {
+    x: x - 10 * s - pad,
+    y: y - 3 * s - pad,
+    width: 20 * s + pad * 2,
+    height: 3 * s + pad * 2,
+  };
   return (
-    <g className={"paper-flap"} style={{ animationDelay: `${-delay}s` }}>
-      <path
-        d={`M${x - 10 * s},${y} Q${x - 5 * s},${y - 6 * s} ${x},${y} Q${x + 5 * s},${y - 6 * s} ${x + 10 * s},${y}`}
-        stroke={P.sub}
-        strokeWidth={2}
-        fill={"none"}
-        strokeLinecap={"round"}
-      />
-    </g>
+    <div
+      ref={flapRef}
+      style={{
+        position: "absolute",
+        left: `${((box.x / 1440) * 100).toFixed(3)}%`,
+        top: `${((box.y / 810) * 100).toFixed(3)}%`,
+        width: `${((box.width / 1440) * 100).toFixed(3)}%`,
+        height: `${((box.height / 810) * 100).toFixed(3)}%`,
+      }}
+    >
+      <svg
+        viewBox={[box.x, box.y, box.width, box.height]
+          .map((v) => v.toFixed(2))
+          .join(" ")}
+        width={"100%"}
+        height={"100%"}
+        style={{ display: "block", overflow: "visible" }}
+      >
+        <path
+          d={`M${x - 10 * s},${y} Q${x - 5 * s},${y - 6 * s} ${x},${y} Q${x + 5 * s},${y - 6 * s} ${x + 10 * s},${y}`}
+          stroke={P.sub}
+          strokeWidth={2}
+          fill={"none"}
+          strokeLinecap={"round"}
+        />
+      </svg>
+    </div>
   );
 }
 
 // A loose V of birds parked off the left edge; the layer's fly animation
-// carries them across the sky.
+// carries them across the sky. HTML: goes in a layer's `html`, not `node`.
 function Flock({ y, count = 5 }: { y: number; count?: number }) {
   return (
     <>
