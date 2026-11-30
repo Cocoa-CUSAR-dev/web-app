@@ -1,7 +1,7 @@
 "use client";
 
-import { Box, CircularProgress } from "@mui/material";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Box } from "@mui/material";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CustomToast } from "@/components/utility/CustomToast";
@@ -20,9 +20,17 @@ const possiblePageStates = [
 ] as const;
 type PageState = (typeof possiblePageStates)[number];
 
-function AuthModule() {
-  const [pageState, setPageState] = useState<PageState | "loading">("loading");
-  const params = useSearchParams();
+function toPageState(page: string | undefined): PageState {
+  return possiblePageStates.includes(page as PageState)
+    ? (page as PageState)
+    : "login";
+}
+
+// `initialPage` is the ?page= value, read by the server page (app/auth).
+function AuthModule({ initialPage }: { initialPage?: string }) {
+  const [pageState, setPageState] = useState<PageState>(
+    toPageState(initialPage),
+  );
 
   const [username, setUsername] = useState<string>("");
   const [email, setEmail] = useState<string>("");
@@ -122,29 +130,13 @@ function AuthModule() {
   ]);
 
   // #region effect
+  // A new ?page= from a navigation (e.g. the redirect to reset-password)
+  // re-renders this page with new props but keeps its state: follow it. An
+  // unknown or missing one shows login and says so in the URL.
   useEffect(() => {
-    let pageParam: PageState = params.get("page") as PageState;
-    if (!pageParam || !possiblePageStates.includes(pageParam)) {
-      toLoginState();
-      pageParam = "login" as PageState;
-    }
-    if (pageParam === "login") {
-      setPageState("login");
-      return;
-    }
-    if (pageParam === "register") {
-      setPageState("register");
-      return;
-    }
-    if (pageParam === "reset-password") {
-      setPageState("reset-password");
-      return;
-    }
-    if (pageParam === "forgot-password") {
-      setPageState("forgot-password");
-      return;
-    }
-  }, [params, toLoginState]);
+    setPageState(toPageState(initialPage));
+    if (toPageState(initialPage) !== initialPage) toLoginState();
+  }, [initialPage, toLoginState]);
 
   useEffect(() => {
     if (errorMessage) {
@@ -161,8 +153,6 @@ function AuthModule() {
   // #region auth box
   const component = useMemo(() => {
     switch (pageState) {
-      case "loading":
-        return null;
       case "login":
         return (
           <AuthLoginModule
@@ -233,22 +223,6 @@ function AuthModule() {
     toLoginState,
     toRegisterState,
   ]);
-
-  // #region loading
-  if (pageState === "loading") {
-    return (
-      <Box
-        width={"100%"}
-        height={"100dvh"}
-        bgcolor={"white"}
-        display={"flex"}
-        justifyContent={"center"}
-        alignItems={"center"}
-      >
-        <CircularProgress />
-      </Box>
-    );
-  }
 
   // #region component
   return (
