@@ -59,18 +59,20 @@ function FormViewerIdModule({ formId }: { formId: string }) {
           throw new Error("error getting forms");
         }
         const { value } = await response.json();
+        // answerLabel: a choice answer's name (a farm's name for its id),
+        // null for other questions (docs-and-plan#346).
+        type Answer = {
+          fullName: string;
+          answer: string;
+          answerLabel?: string | null;
+        };
         const formattedResponsesObj = value.map(
-          (v: {
-            questionTitle: string;
-            answers: { fullName: string; answer: string }[];
-          }) => ({
+          (v: { questionTitle: string; answers: Answer[] }) => ({
             questionTitle: v.questionTitle,
-            answers: v.answers.map(
-              (a: { fullName: string; answer: string }) => ({
-                "Full Name": a.fullName,
-                Answer: a.answer,
-              }),
-            ),
+            answers: v.answers.map((a: Answer) => ({
+              "Full Name": a.fullName,
+              Answer: a.answerLabel ?? a.answer,
+            })),
           }),
         );
         setResponses(formattedResponsesObj);

@@ -17,6 +17,9 @@ type ReviewField = {
   // Decided by the backend, so this screen doesn't carry its own list of
   // input types a correction can handle.
   editable: boolean;
+  // A choice answer's name; `value` keeps the stored id. null for other
+  // questions, or an id with no choice behind it (docs-and-plan#346).
+  valueLabel?: string | null;
 };
 
 type ReviewSubmission = {
