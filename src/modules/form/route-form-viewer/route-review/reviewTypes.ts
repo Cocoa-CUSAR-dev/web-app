@@ -39,10 +39,19 @@ type CorrectFieldRequest = {
 
 type CorrectFieldResponse = DefaultResponseType<ReviewField>;
 
+// A choice question's list, from the form's definition (GET /forms/{id}), and
+// the field its choices are filtered by: plot_id's by farm_id (#347).
+type ReviewChoice = { id: string; name: string; parentId?: string | null };
+type FieldChoices = { choices: ReviewChoice[]; dependsOn: string | null };
+type ChoiceMap = Record<string, FieldChoices>;
+
 export type {
+  ChoiceMap,
   CorrectFieldRequest,
   CorrectFieldResponse,
+  FieldChoices,
   FieldSource,
+  ReviewChoice,
   ReviewField,
   ReviewResponse,
   ReviewSubmission,
