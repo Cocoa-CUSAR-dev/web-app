@@ -12,7 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import NextLink from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CustomToast } from "@/components/utility/CustomToast";
@@ -64,12 +64,18 @@ import {
   SectionInput,
 } from "./formCreateTypes";
 
-function FormCreateModule() {
+// `duplicateFrom` is ?duplicateFrom=, read by the server page: reading it
+// here with useSearchParams() made Next.js render the whole page on the
+// client (docs-and-plan#358).
+function FormCreateModule({
+  duplicateFrom,
+}: {
+  duplicateFrom?: string | null;
+}) {
   const { roles, isAuthenticated } = useAuthInfo();
   const isPageLoading = Boolean(!roles);
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const duplicateFromFormId = searchParams.get("duplicateFrom");
+  const duplicateFromFormId = duplicateFrom ?? null;
   const toastIdRef = useRef<string | null>(null);
 
   useEffect(() => {

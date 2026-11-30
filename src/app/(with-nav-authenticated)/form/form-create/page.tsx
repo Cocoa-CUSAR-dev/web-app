@@ -1,13 +1,19 @@
-import { Stack } from "@mui/material";
-import { Suspense } from "react";
-
 import FormCreateModule from "@/modules/form/route-form-create/FormCreateModule";
 
-function FormCreate() {
+// ?duplicateFrom= is read here and passed down, so the page renders on the
+// server instead of bailing out to the client (docs-and-plan#358).
+async function FormCreate({
+  searchParams,
+}: {
+  searchParams: Promise<{ duplicateFrom?: string | string[] }>;
+}) {
+  const { duplicateFrom } = await searchParams;
   return (
-    <Suspense fallback={<Stack width={"100%"} height={"100%"} />}>
-      <FormCreateModule />
-    </Suspense>
+    <FormCreateModule
+      duplicateFrom={
+        Array.isArray(duplicateFrom) ? duplicateFrom[0] : duplicateFrom
+      }
+    />
   );
 }
 
