@@ -6,7 +6,10 @@ import type {
 } from "@/modules/form/route-form-viewer/route-review/reviewTypes";
 import {
   aiFieldCount,
+  choiceMapOf,
+  choicesToOffer,
   draftError,
+  fieldsClearedBy,
   formatSubmittedAt,
   inputKind,
   isAiExtracted,
@@ -163,5 +166,79 @@ describe("draftError", () => {
     expect(draftError("DATETIME", "2026-09-27 09:30:15")).toBeNull();
     expect(draftError("DATETIME", "2026-09-27T25:00")).not.toBeNull();
     expect(draftError("DATETIME", "tomorrow")).not.toBeNull();
+  });
+});
+
+// ---- choices (docs-and-plan#347) ----------------------------------------------
+
+const farmsAndPlots = choiceMapOf({
+  sections: [
+    {
+      questions: [
+        {
+          fieldName: "farm_id",
+          inputType: "OPTION",
+          choices: [
+            { id: "farm-a", name: "Farm A" },
+            { id: "farm-b", name: "Farm B" },
+          ],
+        },
+        {
+          fieldName: "plot_id",
+          inputType: "OPTION",
+          dependsOn: "farm_id",
+          choices: [
+            { id: "plot-a1", name: "A1", parentId: "farm-a" },
+            { id: "plot-b1", name: "B1", parentId: "farm-b" },
+          ],
+        },
+        { fieldName: "note", inputType: "VARCHAR", choices: null },
+      ],
+    },
+  ],
+});
+
+const answered = [
+  field({
+    fieldName: "farm_id",
+    label: "Farm",
+    inputType: "OPTION",
+    value: "farm-a",
+  }),
+  field({
+    fieldName: "plot_id",
+    label: "Plot",
+    inputType: "OPTION",
+    value: "plot-a1",
+  }),
+];
+
+describe("choices", () => {
+  it("maps each choice field to its list and the field it depends on", () => {
+    expect(Object.keys(farmsAndPlots)).toEqual(["farm_id", "plot_id"]);
+    expect(farmsAndPlots.plot_id.dependsOn).toBe("farm_id");
+    expect(farmsAndPlots.farm_id.dependsOn).toBeNull();
+  });
+
+  it("offers a dependent field only the choices under the answered parent", () => {
+    expect(
+      choicesToOffer(farmsAndPlots.plot_id, answered).map((c) => c.id),
+    ).toEqual(["plot-a1"]);
+    // No parent answered: everything.
+    expect(choicesToOffer(farmsAndPlots.plot_id, []).map((c) => c.id)).toEqual([
+      "plot-a1",
+      "plot-b1",
+    ]);
+    expect(choicesToOffer(undefined, answered)).toEqual([]);
+  });
+
+  it("names the dependent answers a parent change would clear", () => {
+    expect(
+      fieldsClearedBy("farm_id", "farm-b", farmsAndPlots, answered),
+    ).toEqual(["Plot"]);
+    expect(
+      fieldsClearedBy("farm_id", "farm-a", farmsAndPlots, answered),
+    ).toEqual([]);
+    expect(inputKind("option")).toBe("choice");
   });
 });
