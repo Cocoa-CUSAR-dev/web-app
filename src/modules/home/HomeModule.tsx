@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Box } from "@mui/material";
-import { MotionConfig } from "framer-motion";
+import { MotionConfig, useReducedMotion } from "framer-motion";
 import Lenis from "lenis";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
@@ -13,6 +13,7 @@ import HeroSection from "./components/HeroSection";
 import LiteModeToggle from "./components/LiteModeToggle";
 import { ScrollRootContext } from "./components/Reveal";
 import SceneBackdrop from "./components/SceneBackdrop";
+import { AmbientMotionContext, setAmbientPaused } from "./hooks/ambientMotion";
 import { useLiteMode } from "./hooks/useLiteMode";
 import AboutUsSubmodule from "./submodule/AboutUsSubmodule";
 import ImpactSubmodule from "./submodule/ImpactSubmodule";
@@ -20,6 +21,8 @@ import PromoteSubmodule from "./submodule/PromoteSubmodule";
 
 // Frames Lenis keeps ticking after a scroll settles before its loop sleeps.
 const LENIS_IDLE_FRAMES = 30;
+// Ambient motion resumes this long after the last scroll event.
+const AMBIENT_RESUME_MS = 250;
 
 function HomeModule() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -31,6 +34,10 @@ function HomeModule() {
   const contentRef = useRef<HTMLDivElement>(null);
   const lenisRef = useRef<{ lenis: Lenis; wake: () => void } | null>(null);
   const [lite, setLite] = useLiteMode();
+  // Ambient motion (hooks/ambientMotion.ts) runs only in full mode, and not
+  // when the visitor asked for reduced motion.
+  const reducedMotion = useReducedMotion();
+  const ambient = !lite && !reducedMotion;
   const sectionRefs = useMemo(
     () => [heroRef, aboutRef, toolsRef, impactRef, footerRef],
     [],
@@ -86,68 +93,93 @@ function HomeModule() {
     [sectionRefs],
   );
 
+  // Ambient motion holds still while the page scrolls: every scroll frame
+  // runs on the main thread anyway, and each running animation adds to its
+  // style work. It picks up where it stopped once the scroll settles.
+  useEffect(() => {
+    const scroller = scrollContainerRef.current;
+    if (!scroller) return;
+    let timer = 0;
+    const onScroll = () => {
+      setAmbientPaused(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(
+        () => setAmbientPaused(false),
+        AMBIENT_RESUME_MS,
+      );
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+      setAmbientPaused(false);
+    };
+  }, []);
+
   return (
     // "user": under prefers-reduced-motion, reveals and headings fade in
     // without sliding (transforms off, opacity kept).
-    <MotionConfig reducedMotion={"user"}>
-      <Box
-        position={"relative"}
-        height={"100dvh"}
-        overflow={"hidden"}
-        className={lite ? "home-lite" : undefined}
-      >
-        <SceneBackdrop
-          container={scrollContainerRef}
-          sections={sectionRefs}
-          lite={lite}
-        />
-        {!lite && <FallingLeaves />}
+    <AmbientMotionContext value={ambient}>
+      <MotionConfig reducedMotion={"user"}>
         <Box
-          ref={scrollContainerRef}
-          position={"absolute"}
-          sx={{
-            inset: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            scrollbarWidth: "thin",
-          }}
+          position={"relative"}
+          height={"100dvh"}
+          overflow={"hidden"}
+          className={lite ? "home-lite" : undefined}
         >
-          <ScrollRootContext value={scrollContainerRef}>
-            <Box ref={contentRef}>
-              <HeroSection
-                ref={heroRef}
-                onStartJourney={() => scrollToSection(1)}
-              />
-              <AboutUsSubmodule ref={aboutRef} />
-              <PromoteSubmodule ref={toolsRef} />
-              <ImpactSubmodule ref={impactRef} />
-              <Footer ref={footerRef} />
-            </Box>
-          </ScrollRootContext>
+          <SceneBackdrop
+            container={scrollContainerRef}
+            sections={sectionRefs}
+            lite={lite}
+          />
+          <FallingLeaves />
+          <Box
+            ref={scrollContainerRef}
+            position={"absolute"}
+            sx={{
+              inset: 0,
+              overflowY: "auto",
+              overflowX: "hidden",
+              scrollbarWidth: "thin",
+            }}
+          >
+            <ScrollRootContext value={scrollContainerRef}>
+              <Box ref={contentRef}>
+                <HeroSection
+                  ref={heroRef}
+                  onStartJourney={() => scrollToSection(1)}
+                />
+                <AboutUsSubmodule ref={aboutRef} />
+                <PromoteSubmodule ref={toolsRef} />
+                <ImpactSubmodule ref={impactRef} />
+                <Footer ref={footerRef} />
+              </Box>
+            </ScrollRootContext>
+          </Box>
+          <Box
+            position={"absolute"}
+            top={0}
+            left={0}
+            right={0}
+            height={"4.5rem"}
+            sx={{
+              // Solid-ish bar (not backdrop-filter, which is costly over moving scenes) so
+              // headings scrolling underneath don't collide with the nav links.
+              background: "rgba(253,243,228,0.9)",
+              maskImage: "linear-gradient(180deg, #000 70%, transparent)",
+              pointerEvents: "none",
+            }}
+          />
+          <HeroNavBar />
+          <ChapterNav
+            container={scrollContainerRef}
+            sections={sectionRefs}
+            onNavigate={scrollToSection}
+          />
+          <LiteModeToggle lite={lite} onChange={setLite} />
         </Box>
-        <Box
-          position={"absolute"}
-          top={0}
-          left={0}
-          right={0}
-          height={"4.5rem"}
-          sx={{
-            // Solid-ish bar (not backdrop-filter, which is costly over moving scenes) so
-            // headings scrolling underneath don't collide with the nav links.
-            background: "rgba(253,243,228,0.9)",
-            maskImage: "linear-gradient(180deg, #000 70%, transparent)",
-            pointerEvents: "none",
-          }}
-        />
-        <HeroNavBar />
-        <ChapterNav
-          container={scrollContainerRef}
-          sections={sectionRefs}
-          onNavigate={scrollToSection}
-        />
-        <LiteModeToggle lite={lite} onChange={setLite} />
-      </Box>
-    </MotionConfig>
+      </MotionConfig>
+    </AmbientMotionContext>
   );
 }
 
