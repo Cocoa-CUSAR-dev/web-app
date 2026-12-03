@@ -72,7 +72,7 @@ function ReviewSubmissionCard({
                 {field.label}
               </Typography>
               <Typography sx={{ flex: 1, wordBreak: "break-word" }}>
-                {field.value ?? "-"}
+                {field.valueLabel ?? field.value ?? "-"}
               </Typography>
               <Stack direction={"row"} spacing={1} alignItems={"center"}>
                 {label && (

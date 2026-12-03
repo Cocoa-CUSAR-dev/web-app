@@ -21,8 +21,13 @@ import CorrectFieldDialog, {
   CorrectionTarget,
 } from "./components/CorrectFieldDialog";
 import ReviewSubmissionCard from "./components/ReviewSubmissionCard";
-import { ReviewField, ReviewResponse, ReviewSubmission } from "./reviewTypes";
-import { replaceField } from "./reviewUtils";
+import {
+  ChoiceMap,
+  ReviewField,
+  ReviewResponse,
+  ReviewSubmission,
+} from "./reviewTypes";
+import { choiceMapOf, replaceField } from "./reviewUtils";
 
 const PAGE_SIZE = 20;
 
@@ -46,6 +51,29 @@ function ResponseReviewModule({ formId }: { formId: string }) {
   const [aiOnly, setAiOnly] = useState<boolean>(false);
   const [page, setPage] = useState<number>(0);
   const [target, setTarget] = useState<CorrectionTarget | null>(null);
+  const [choices, setChoices] = useState<ChoiceMap>({});
+  // Bumped after a choice is corrected: the backend may have cleared a
+  // dependent answer too, so the page is read again (#347).
+  const [reloads, setReloads] = useState<number>(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(`/api/v1/forms/${formId}`, {
+          method: "GET",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("error getting the form");
+        const { value } = await response.json();
+        setChoices(choiceMapOf(value));
+      } catch (e) {
+        // Without the choices, a choice field just has nothing to pick.
+        if (!controller.signal.aborted) console.error(e);
+      }
+    })();
+    return () => controller.abort();
+  }, [formId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,12 +113,16 @@ function ResponseReviewModule({ formId }: { formId: string }) {
       }
     })();
     return () => controller.abort();
-  }, [formId, aiOnly, page]);
+  }, [formId, aiOnly, page, reloads]);
 
   const handleSaved = (responseId: string, updated: ReviewField) => {
-    setSubmissions(
-      (current) => current && replaceField(current, responseId, updated),
-    );
+    if (updated.fieldName in choices) {
+      setReloads((n) => n + 1);
+    } else {
+      setSubmissions(
+        (current) => current && replaceField(current, responseId, updated),
+      );
+    }
     setTarget(null);
   };
 
@@ -168,7 +200,9 @@ function ResponseReviewModule({ formId }: { formId: string }) {
           <ReviewSubmissionCard
             key={submission.responseId}
             submission={submission}
-            onEdit={(responseId, field) => setTarget({ responseId, field })}
+            onEdit={(responseId, field) =>
+              setTarget({ responseId, field, fields: submission.fields })
+            }
           />
         ))}
 
@@ -191,6 +225,7 @@ function ResponseReviewModule({ formId }: { formId: string }) {
 
       <CorrectFieldDialog
         formId={formId}
+        choices={choices}
         target={target}
         onClose={() => setTarget(null)}
         onSaved={handleSaved}

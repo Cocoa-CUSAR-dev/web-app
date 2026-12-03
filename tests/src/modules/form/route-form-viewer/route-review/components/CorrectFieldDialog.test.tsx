@@ -53,6 +53,63 @@ describe("CorrectFieldDialog", () => {
     vi.clearAllMocks();
   });
 
+  it("picks another choice from the field's list, by name (docs-and-plan#347)", async () => {
+    const farm = field({
+      fieldName: "farm_id",
+      label: "Farm",
+      inputType: "OPTION",
+      value: "farm-a",
+      valueLabel: "Farm A",
+    });
+    const plot = field({
+      fieldName: "plot_id",
+      label: "Plot",
+      inputType: "OPTION",
+      value: "plot-a1",
+      valueLabel: "A1",
+    });
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        value: { ...farm, value: "farm-b", valueLabel: "Farm B" },
+      }),
+    );
+    const onSaved = vi.fn();
+    render(
+      <CorrectFieldDialog
+        formId="t1"
+        choices={{
+          farm_id: {
+            dependsOn: null,
+            choices: [
+              { id: "farm-a", name: "Farm A" },
+              { id: "farm-b", name: "Farm B" },
+            ],
+          },
+          plot_id: {
+            dependsOn: "farm_id",
+            choices: [{ id: "plot-a1", name: "A1", parentId: "farm-a" }],
+          },
+        }}
+        target={{ responseId: "r1", field: farm, fields: [farm, plot] }}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+
+    expect(screen.getByText("Current value: Farm A")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("New value"));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Farm B" }),
+    );
+    // Plot A1 isn't on Farm B: the reviewer is told it will be cleared.
+    expect(screen.getByText(/Saving also clears Plot/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    expect(JSON.parse(String((init as RequestInit).body)).value).toBe("farm-b");
+  });
+
   it("renders nothing while no field is being corrected", () => {
     renderDialog(null);
 

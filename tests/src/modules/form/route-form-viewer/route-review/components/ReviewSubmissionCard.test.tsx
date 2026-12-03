@@ -50,6 +50,39 @@ describe("ReviewSubmissionCard", () => {
     expect(screen.getByText("-")).toBeInTheDocument();
   });
 
+  it("shows a choice answer's name instead of its id (docs-and-plan#346)", () => {
+    render(
+      <ReviewSubmissionCard
+        submission={submission([
+          field({
+            fieldName: "farm_id",
+            label: "Farm",
+            inputType: "OPTION",
+            value: "8c0d56bd-4a05-4d5f-b94f-cbf1d923410f",
+            valueLabel: "E2E test farm",
+            editable: false,
+          }),
+          // No choice behind the id any more: the id is all there is.
+          field({
+            fieldName: "plot_id",
+            label: "Plot",
+            inputType: "OPTION",
+            value: "gone-id",
+            valueLabel: null,
+            editable: false,
+          }),
+        ])}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("E2E test farm")).toBeInTheDocument();
+    expect(
+      screen.queryByText("8c0d56bd-4a05-4d5f-b94f-cbf1d923410f"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("gone-id")).toBeInTheDocument();
+  });
+
   it("marks AI-extracted fields and counts them in the header", () => {
     render(
       <ReviewSubmissionCard
