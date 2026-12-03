@@ -241,4 +241,28 @@ describe("choices", () => {
     ).toEqual([]);
     expect(inputKind("option")).toBe("choice");
   });
+
+  it("names the answers further down the chain too", () => {
+    const chain = {
+      province_id: { dependsOn: null, choices: [] },
+      district_id: {
+        dependsOn: "province_id",
+        choices: [{ id: "d1", name: "D1", parentId: "p1" }],
+      },
+      subdistrict_id: {
+        dependsOn: "district_id",
+        choices: [{ id: "s1", name: "S1", parentId: "d1" }],
+      },
+    };
+    const fields = [
+      field({ fieldName: "province_id", label: "Province", value: "p1" }),
+      field({ fieldName: "district_id", label: "District", value: "d1" }),
+      field({ fieldName: "subdistrict_id", label: "Subdistrict", value: "s1" }),
+    ];
+    expect(fieldsClearedBy("province_id", "p2", chain, fields)).toEqual([
+      "District",
+      "Subdistrict",
+    ]);
+    expect(fieldsClearedBy("province_id", "p1", chain, fields)).toEqual([]);
+  });
 });

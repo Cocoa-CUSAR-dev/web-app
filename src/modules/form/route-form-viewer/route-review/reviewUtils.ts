@@ -172,20 +172,29 @@ function choicesToOffer(
 }
 
 // Labels of the answered fields that picking `newId` for `fieldName` would
-// clear: dependent answers that don't belong to the new choice.
+// clear: dependent answers that don't belong to the new choice, and then
+// everything that depends on a cleared one (province -> district ->
+// subdistrict), as the backend does.
 function fieldsClearedBy(
   fieldName: string,
   newId: string,
   map: ChoiceMap,
   fields: ReviewField[],
 ): string[] {
-  return fields
-    .filter((f) => map[f.fieldName]?.dependsOn === fieldName && f.value)
-    .filter((f) => {
+  const cleared: ReviewField[] = [];
+  // [parent field, its new value; null once it is cleared]
+  const changed: [string, string | null][] = [[fieldName, newId]];
+  for (const [parent, value] of changed) {
+    for (const f of fields) {
+      if (map[f.fieldName]?.dependsOn !== parent || !f.value) continue;
+      if (f.fieldName === fieldName || cleared.includes(f)) continue;
       const picked = map[f.fieldName].choices.find((c) => c.id === f.value);
-      return !picked || (picked.parentId ?? null) !== newId;
-    })
-    .map((f) => f.label);
+      if (value !== null && picked && picked.parentId === value) continue;
+      cleared.push(f);
+      changed.push([f.fieldName, null]);
+    }
+  }
+  return cleared.map((f) => f.label);
 }
 
 export {
