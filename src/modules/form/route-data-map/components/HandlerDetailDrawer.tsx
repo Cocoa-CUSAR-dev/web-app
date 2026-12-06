@@ -16,6 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import NextLink from "next/link";
+import { memo } from "react";
 
 import {
   CatalogEntry,
@@ -170,5 +171,7 @@ function HandlerDetailDrawer({
   );
 }
 
-export default HandlerDetailDrawer;
+// Memoized: the map re-renders on every card hover; the open panel only
+// needs to when its own handler or forms change.
+export default memo(HandlerDetailDrawer);
 export { detailPanelWidth };

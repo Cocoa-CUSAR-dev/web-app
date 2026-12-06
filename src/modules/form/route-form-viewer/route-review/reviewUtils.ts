@@ -1,4 +1,10 @@
-import { ReviewField, ReviewSubmission } from "./reviewTypes";
+import {
+  ChoiceMap,
+  FieldChoices,
+  ReviewChoice,
+  ReviewField,
+  ReviewSubmission,
+} from "./reviewTypes";
 
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -46,9 +52,16 @@ function formatSubmittedAt(submittedAt: string | null): string {
   return bangkok.toISOString().slice(0, 16).replace("T", " ");
 }
 
-type InputKind = "text" | "number" | "date" | "datetime-local" | "boolean";
+type InputKind =
+  | "text"
+  | "number"
+  | "date"
+  | "datetime-local"
+  | "boolean"
+  | "choice";
 
 function inputKind(inputType: string): InputKind {
+  if (inputType.toUpperCase() === "OPTION") return "choice";
   switch (inputType.toUpperCase()) {
     case "INT":
     case "FLOAT":
@@ -110,9 +123,86 @@ function draftError(inputType: string, draft: string): string | null {
   }
 }
 
+type FormDefinition = {
+  sections: {
+    questions: {
+      fieldName: string | null;
+      inputType: string | null;
+      choices: ReviewChoice[] | null;
+      dependsOn?: string | null;
+    }[];
+  }[];
+};
+
+// field -> its choices and the field they depend on, for every choice
+// question in the form; the first question asking a field wins.
+function choiceMapOf(form: FormDefinition): ChoiceMap {
+  const map: ChoiceMap = {};
+  for (const section of form.sections) {
+    for (const q of section.questions) {
+      if (
+        q.fieldName &&
+        (q.inputType ?? "").toUpperCase() === "OPTION" &&
+        !(q.fieldName in map)
+      ) {
+        map[q.fieldName] = {
+          choices: q.choices ?? [],
+          dependsOn: q.dependsOn ?? null,
+        };
+      }
+    }
+  }
+  return map;
+}
+
+// The choices worth offering for one field of one submission: a dependent
+// field (a plot) only lists those under the parent already answered (its
+// farm). With no parent answer, or a choice with no parent, all are listed;
+// the backend checks again either way.
+function choicesToOffer(
+  info: FieldChoices | undefined,
+  fields: ReviewField[],
+): ReviewChoice[] {
+  if (!info) return [];
+  const parent = info.dependsOn
+    ? fields.find((f) => f.fieldName === info.dependsOn)?.value
+    : null;
+  if (!parent) return info.choices;
+  return info.choices.filter((c) => !c.parentId || c.parentId === parent);
+}
+
+// Labels of the answered fields that picking `newId` for `fieldName` would
+// clear: dependent answers that don't belong to the new choice, and then
+// everything that depends on a cleared one (province -> district ->
+// subdistrict), as the backend does.
+function fieldsClearedBy(
+  fieldName: string,
+  newId: string,
+  map: ChoiceMap,
+  fields: ReviewField[],
+): string[] {
+  const cleared: ReviewField[] = [];
+  // [parent field, its new value; null once it is cleared]
+  const changed: [string, string | null][] = [[fieldName, newId]];
+  for (const [parent, value] of changed) {
+    for (const f of fields) {
+      if (map[f.fieldName]?.dependsOn !== parent || !f.value) continue;
+      if (f.fieldName === fieldName || cleared.includes(f)) continue;
+      const picked = map[f.fieldName].choices.find((c) => c.id === f.value);
+      if (value !== null && picked && picked.parentId === value) continue;
+      cleared.push(f);
+      changed.push([f.fieldName, null]);
+    }
+  }
+  return cleared.map((f) => f.label);
+}
+
 export {
   aiFieldCount,
+  choiceMapOf,
+  choicesToOffer,
   draftError,
+  fieldsClearedBy,
   formatSubmittedAt,
   inputKind,
   isAiExtracted,

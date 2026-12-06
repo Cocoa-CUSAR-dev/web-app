@@ -3,11 +3,12 @@
 import { PlayArrowRounded } from "@mui/icons-material";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { motion } from "framer-motion";
-import type { Ref } from "react";
+import { type Ref, useRef } from "react";
 
 import { useAuthInfo } from "@/hooks/useAuthInfo";
 
 import { accent, displayFont, ink, inkSoft } from "../homeScenes";
+import { useAmbientLoop } from "../hooks/ambientMotion";
 import SplitWords from "./SplitWords";
 
 const container = {
@@ -32,6 +33,8 @@ interface HeroSectionProps {
 
 function HeroSection({ ref, onStartJourney }: HeroSectionProps) {
   const { isAuthenticated } = useAuthInfo();
+  const scrollLineRef = useRef<HTMLDivElement>(null);
+  useAmbientLoop(scrollLineRef, "scrollLine");
 
   return (
     <Box
@@ -173,7 +176,7 @@ function HeroSection({ ref, onStartJourney }: HeroSectionProps) {
           bgcolor={"rgba(35,54,44,0.15)"}
         >
           <Box
-            className={"hero-scroll-line"}
+            ref={scrollLineRef}
             width={"100%"}
             height={"50%"}
             bgcolor={accent}

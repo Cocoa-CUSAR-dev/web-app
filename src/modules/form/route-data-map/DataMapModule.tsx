@@ -20,6 +20,7 @@ import {
 } from "framer-motion";
 import { useRouter } from "next/navigation";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -117,13 +118,23 @@ function DataMapModule() {
       : undefined;
   const [lines, setLines] = useState<Line[]>([]);
 
-  const setCardRef = useCallback(
-    (id: string) => (element: HTMLElement | null) => {
-      if (element) cardRefs.current.set(id, element);
-      else cardRefs.current.delete(id);
-    },
-    [],
+  // One ref callback per card, kept across renders: a new function each
+  // render made React detach and re-attach every card's ref, and broke the
+  // card's memo, on every hover.
+  const cardRefCallbacks = useRef(
+    new Map<string, (element: HTMLElement | null) => void>(),
   );
+  const setCardRef = useCallback((id: string) => {
+    let callback = cardRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = (element: HTMLElement | null) => {
+        if (element) cardRefs.current.set(id, element);
+        else cardRefs.current.delete(id);
+      };
+      cardRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  }, []);
 
   const measure = useCallback(() => {
     const container = containerRef.current;
@@ -255,11 +266,44 @@ function DataMapModule() {
         }))
         .filter((column) => column.nodes.length > 0)
     : [];
+
+  // Hover/selection highlighting is one generated stylesheet rather than
+  // props on the cards. As props, every hover changed nearly every card's
+  // "dimmed" flag, so every card (MUI Card, chips, ripple) re-rendered on
+  // each hover; now the cards' props never change on hover.
+  const primary = theme.palette.primary.main;
+  const highlightCss = useMemo(() => {
+    const card = (id: string) => `[data-datamap-card=${JSON.stringify(id)}]`;
+    const rules: string[] = [];
+    // Cards not linked to the hovered/selected one step back.
+    if (related !== null && !isFiltered) {
+      rules.push(
+        "[data-datamap-card] { opacity: 0.3; }",
+        `${[...related].map(card).join(", ")} { opacity: 1; }`,
+      );
+    }
+    if (focus !== null) {
+      rules.push(
+        `${card(focus)} .MuiCard-root { border-color: ${primary}; }`,
+        `${card(focus)}[data-kind="handler"] .MuiCard-root { box-shadow: 0 6px 16px -8px ${alpha(primary, 0.5)}; }`,
+      );
+    }
+    return rules.join("\n");
+  }, [focus, isFiltered, primary, related]);
+
   useLayoutEffect(() => {
     shownIds.current = new Set(
       shownColumns.flatMap((column) => column.nodes.map((node) => node.id)),
     );
   });
+
+  // Stable props for the (memoized) detail panel: with a card open, hovering
+  // the others no longer re-renders its whole field table.
+  const selectedForms = useMemo(
+    () => forms.filter((form) => form.handler === selected),
+    [forms, selected],
+  );
+  const closeDetail = useCallback(() => setSelected(null), []);
 
   const selectedEntry =
     catalog?.handlers.find((h) => h.handler === selected) ?? null;
@@ -318,6 +362,7 @@ function DataMapModule() {
         )}
       </Stack>
 
+      {highlightCss && <style>{highlightCss}</style>}
       <Box
         ref={containerRef}
         position={"relative"}
@@ -345,16 +390,19 @@ function DataMapModule() {
             height={"100%"}
             aria-hidden
           >
-            {lines.map((line) => (
-              <path
-                key={`${line.from}->${line.to}`}
-                d={line.d}
-                fill={"none"}
-                stroke={theme.palette.divider}
-                strokeWidth={1}
-                opacity={focus !== null ? 0.3 : 1}
-              />
-            ))}
+            {/* One opacity for the group, so a hover changes one attribute
+                instead of every path. */}
+            <g opacity={focus !== null ? 0.3 : 1}>
+              {lines.map((line) => (
+                <path
+                  key={`${line.from}->${line.to}`}
+                  d={line.d}
+                  fill={"none"}
+                  stroke={theme.palette.divider}
+                  strokeWidth={1}
+                />
+              ))}
+            </g>
           </Box>
         )}
         {/* The focused card's links, drawn over the cards so they're never
@@ -393,6 +441,9 @@ function DataMapModule() {
               <motion.div
                 key={column.key}
                 layout={"position"}
+                // Cards only move when the filter (selected) changes; without
+                // this, every hover re-render re-measured every card.
+                layoutDependency={selected}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -408,6 +459,7 @@ function DataMapModule() {
                       <motion.div
                         key={node.id}
                         layout={"position"}
+                        layoutDependency={selected}
                         initial={{ opacity: 0, scale: 0.96 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.96 }}
@@ -416,12 +468,6 @@ function DataMapModule() {
                         <DataMapCard
                           node={node}
                           cardRef={setCardRef(node.id)}
-                          isFocused={focus === node.id}
-                          isDimmed={
-                            !isFiltered &&
-                            related !== null &&
-                            !related.has(node.id)
-                          }
                           onHover={setHovered}
                           onSelect={setSelected}
                         />
@@ -455,8 +501,8 @@ function DataMapModule() {
       <HandlerDetailDrawer
         catalog={catalog}
         entry={selectedEntry}
-        forms={forms.filter((form) => form.handler === selected)}
-        onClose={() => setSelected(null)}
+        forms={selectedForms}
+        onClose={closeDetail}
       />
     </Stack>
   );
@@ -471,41 +517,45 @@ function Legend({ color, text }: { color: string; text: string }) {
   );
 }
 
-function DataMapCard({
+// Memoized, with props that stay the same while hovering: a hover
+// re-renders the map but none of its cards.
+const DataMapCard = memo(function DataMapCard({
   node,
   cardRef,
-  isFocused,
-  isDimmed,
   onHover,
   onSelect,
 }: {
   node: DataMapNode;
   cardRef: (element: HTMLElement | null) => void;
-  isFocused: boolean;
-  isDimmed: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
 }) {
+  // Focus and dimming come from the map's generated stylesheet, keyed on
+  // data-datamap-card (see highlightCss).
   if (node.kind === "registration") {
     return (
-      <Card
-        ref={cardRef}
-        variant={"outlined"}
-        sx={{
-          padding: "0.75rem",
-          bgcolor: "action.hover",
-          color: "text.secondary",
-          borderColor: isFocused ? "primary.main" : undefined,
-          ...fade(isDimmed),
-        }}
-        onMouseEnter={() => onHover(node.id)}
-        onMouseLeave={() => onHover(null)}
+      <Box
+        data-datamap-card={node.id}
+        data-kind={"registration"}
+        sx={fadeTransition}
       >
-        <Typography fontWeight={600}>{node.table.labelTh}</Typography>
-        <Typography variant={"caption"} display={"block"}>
-          {"ลงทะเบียนผ่านแอป"}
-        </Typography>
-      </Card>
+        <Card
+          ref={cardRef}
+          variant={"outlined"}
+          sx={{
+            padding: "0.75rem",
+            bgcolor: "action.hover",
+            color: "text.secondary",
+          }}
+          onMouseEnter={() => onHover(node.id)}
+          onMouseLeave={() => onHover(null)}
+        >
+          <Typography fontWeight={600}>{node.table.labelTh}</Typography>
+          <Typography variant={"caption"} display={"block"}>
+            {"ลงทะเบียนผ่านแอป"}
+          </Typography>
+        </Card>
+      </Box>
     );
   }
 
@@ -513,20 +563,16 @@ function DataMapCard({
   const hasForms = entry.forms.count > 0;
   return (
     <Box
+      data-datamap-card={node.id}
+      data-kind={"handler"}
       paddingLeft={node.depth === 1 ? "1.5rem" : 0}
       position={"relative"}
-      sx={fade(isDimmed)}
+      sx={fadeTransition}
     >
       <Card
         ref={cardRef}
         variant={"outlined"}
-        sx={{
-          borderColor: isFocused ? "primary.main" : undefined,
-          boxShadow: (theme) =>
-            isFocused
-              ? `0 6px 16px -8px ${alpha(theme.palette.primary.main, 0.5)}`
-              : "none",
-        }}
+        sx={{ boxShadow: "none" }}
         onMouseEnter={() => onHover(entry.handler)}
         onMouseLeave={() => onHover(null)}
       >
@@ -573,14 +619,9 @@ function DataMapCard({
       </Card>
     </Box>
   );
-}
+});
 
-// Cards not linked to the hovered/selected one step back.
-function fade(isDimmed: boolean) {
-  return {
-    opacity: isDimmed ? 0.3 : 1,
-    transition: "opacity 0.15s ease",
-  };
-}
+// Cards not linked to the hovered/selected one fade back (highlightCss).
+const fadeTransition = { transition: "opacity 0.15s ease" };
 
 export default DataMapModule;

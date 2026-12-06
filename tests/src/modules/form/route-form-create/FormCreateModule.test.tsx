@@ -13,7 +13,6 @@ const user = userEvent.setup({ delay: null });
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/hooks/useAuthInfo", () => ({
   useAuthInfo: () => ({ roles: ["researcher"], isAuthenticated: true }),
@@ -102,6 +101,36 @@ describe("FormCreateModule: repeat and recipients (US4-4)", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.clearAllMocks();
+  });
+
+  it("takes the form to duplicate as a prop, not from the URL (docs-and-plan#358)", async () => {
+    stubBackend(() => jsonResponse({ value: { formId: "f1" } }, 201));
+    const fallback = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/forms/f-source")) {
+        return jsonResponse({
+          value: {
+            formId: "f-source",
+            title: "Source",
+            description: null,
+            sections: [],
+          },
+        });
+      }
+      if (url.endsWith("/api/v1/forms")) {
+        return jsonResponse({
+          value: [{ formId: "f-source", handler: "farm_activity" }],
+        });
+      }
+      return fallback!(input, init);
+    });
+
+    render(<FormCreateModule duplicateFrom="f-source" />);
+
+    expect(
+      await screen.findByDisplayValue("Copy of Source"),
+    ).toBeInTheDocument();
   });
 
   it("sends neither a repeat rule nor recipients for an ordinary one-off task", async () => {

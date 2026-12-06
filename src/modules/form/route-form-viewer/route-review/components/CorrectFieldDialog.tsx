@@ -16,16 +16,27 @@ import { useState } from "react";
 
 import { CustomToast } from "@/components/utility/CustomToast";
 
-import { CorrectFieldResponse, ReviewField } from "../reviewTypes";
-import { draftError, inputKind, isAiExtracted } from "../reviewUtils";
+import { ChoiceMap, CorrectFieldResponse, ReviewField } from "../reviewTypes";
+import {
+  choicesToOffer,
+  draftError,
+  fieldsClearedBy,
+  inputKind,
+  isAiExtracted,
+} from "../reviewUtils";
 
 type CorrectionTarget = {
   responseId: string;
   field: ReviewField;
+  // The whole submission's fields: a choice's list is filtered by its
+  // parent's answer (a plot by the farm), and a parent change may clear a
+  // dependent answer (#347).
+  fields?: ReviewField[];
 };
 
 type CorrectFieldDialogProps = {
   formId: string;
+  choices?: ChoiceMap;
   target: CorrectionTarget | null;
   onClose: () => void;
   onSaved: (responseId: string, updated: ReviewField) => void;
@@ -33,6 +44,7 @@ type CorrectFieldDialogProps = {
 
 type CorrectFieldFormProps = {
   formId: string;
+  choices?: ChoiceMap;
   target: CorrectionTarget;
   onClose: () => void;
   onSaved: (responseId: string, updated: ReviewField) => void;
@@ -42,12 +54,16 @@ type CorrectFieldFormProps = {
 // field's current value without any reset logic.
 function CorrectFieldForm({
   formId,
+  choices = {},
   target,
   onClose,
   onSaved,
 }: CorrectFieldFormProps) {
   const { responseId, field } = target;
+  const fields = target.fields ?? [field];
   const kind = inputKind(field.inputType);
+  const offered =
+    kind === "choice" ? choicesToOffer(choices[field.fieldName], fields) : [];
 
   const [draft, setDraft] = useState<string>(
     kind === "boolean"
@@ -60,6 +76,10 @@ function CorrectFieldForm({
 
   const unchanged = draft.trim() === (field.value ?? "").trim();
   const error = draftError(field.inputType, draft);
+  const cleared =
+    kind === "choice" && !unchanged && draft
+      ? fieldsClearedBy(field.fieldName, draft, choices, fields)
+      : [];
   // Don't scold a field the reviewer hasn't touched yet.
   const shownError = unchanged ? null : error;
 
@@ -112,10 +132,31 @@ function CorrectFieldForm({
             </Alert>
           )}
           <Typography variant={"body2"} color={"text.secondary"}>
-            {"Current value: " + (field.value ?? "(empty)")}
+            {"Current value: " + (field.valueLabel ?? field.value ?? "(empty)")}
           </Typography>
 
-          {kind === "boolean" ? (
+          {kind === "choice" ? (
+            <TextField
+              select
+              size={"small"}
+              label={"New value"}
+              value={offered.some((c) => c.id === draft) ? draft : ""}
+              disabled={saving || offered.length === 0}
+              onChange={(e) => setDraft(e.target.value)}
+              error={Boolean(shownError)}
+              helperText={
+                offered.length === 0
+                  ? "This question has no choices to pick from"
+                  : (shownError ?? " ")
+              }
+            >
+              {offered.map((c) => (
+                <MenuItem key={c.id} value={c.id}>
+                  {c.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : kind === "boolean" ? (
             <TextField
               select
               size={"small"}
@@ -166,6 +207,14 @@ function CorrectFieldForm({
             }
           </Typography>
 
+          {cleared.length > 0 && (
+            <Alert severity={"warning"}>
+              {"Saving also clears " +
+                cleared.join(", ") +
+                ": it doesn't belong to the new choice. Pick it again afterwards."}
+            </Alert>
+          )}
+
           {serverError && <Alert severity={"error"}>{serverError}</Alert>}
         </Stack>
       </DialogContent>
@@ -187,6 +236,7 @@ function CorrectFieldForm({
 
 function CorrectFieldDialog({
   formId,
+  choices,
   target,
   onClose,
   onSaved,
@@ -197,6 +247,7 @@ function CorrectFieldDialog({
         <CorrectFieldForm
           key={target.responseId + target.field.fieldName}
           formId={formId}
+          choices={choices}
           target={target}
           onClose={onClose}
           onSaved={onSaved}

@@ -22,6 +22,8 @@ function mergeStaticLayers(layers: PaperLayer[]): RenderLayer[] {
       group &&
       !group.motion &&
       !layer.motion &&
+      !group.html &&
+      !layer.html &&
       (group.align ?? "xMidYMid") === (layer.align ?? "xMidYMid") &&
       (group.depth === 0
         ? layer.depth <= 0.1

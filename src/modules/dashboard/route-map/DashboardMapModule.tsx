@@ -16,16 +16,23 @@ import {
 import bbox from "@turf/bbox";
 import center from "@turf/center";
 import type { Map as MaplibreMap, MapLayerMouseEvent } from "maplibre-gl";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
-
-import UtilityMap from "@/components/map/UtilityMap";
 
 import { dashboardMapModuleContents } from "../dashboardConstants";
 import { useDashboardTitle } from "../DashboardLayout";
 import { useDashboardContent } from "../hooks/useDashboardContent";
 import DashboardMapHarvestSubmodule from "./submodule/DashboardMapHarvestSubmodule";
 import DashboardMapUserSubmodule from "./submodule/DashboardMapUserSubmodule";
+
+// The map library is the biggest part of this page; it loads after the rest
+// of the page is drawn, behind a placeholder of the same size
+// (docs-and-plan#357).
+const UtilityMap = dynamic(() => import("@/components/map/UtilityMap"), {
+  ssr: false,
+  loading: () => <Box width={"100%"} height={"100%"} bgcolor={"grey.100"} />,
+});
 
 function DashboardMapModule() {
   // #region context
@@ -242,6 +249,9 @@ function DashboardMapModule() {
         <UtilityMap
           ref={mapRef}
           disabledSelectMapStyle
+          // A URL, not the features fetched above: maplibre then downloads
+          // (from the browser cache) and parses it in its worker, off the
+          // main thread. Handing it the object made the page block longer.
           geoJsonPath={"/maps/provinces.geojson"}
           sourceId={mapSourceId}
           layerId={mapLayerId}
