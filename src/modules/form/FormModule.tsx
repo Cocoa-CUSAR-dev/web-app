@@ -53,6 +53,7 @@ function FormModule() {
         direction={{ xs: "column", sm: "row" }}
         spacing={2}
         flexWrap={"wrap"}
+        useFlexGap
       >
         {forms.map(({ label, description, link, icon: Icon }) => (
           <Card
