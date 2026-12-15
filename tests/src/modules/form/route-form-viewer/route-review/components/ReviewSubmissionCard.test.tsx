@@ -146,4 +146,59 @@ describe("ReviewSubmissionCard", () => {
     await userEvent.setup({ pointerEventsCheck: 0 }).click(button);
     expect(onEdit).not.toHaveBeenCalled();
   });
+
+  it("shows a photo answer as a preview that opens the photo (docs-and-plan#391)", () => {
+    render(
+      <ReviewSubmissionCard
+        submission={submission([
+          field({
+            fieldName: "upload",
+            label: "Photo",
+            inputType: "IMAGE",
+            value: "1f0e2b8a-6a5e-4c55-9d4c-0a8f2f7f3b11",
+            editable: false,
+            imageUrl: "https://r2.example/tasks/t1/a.jpg",
+          }),
+        ])}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    const link = screen.getByRole("link", {
+      name: "Open photo: Photo - Somchai",
+    });
+    expect(link).toHaveAttribute("href", "https://r2.example/tasks/t1/a.jpg");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "src",
+      "https://r2.example/tasks/t1/a.jpg",
+    );
+    // the stored file id is not shown as if it were the answer
+    expect(
+      screen.queryByText("1f0e2b8a-6a5e-4c55-9d4c-0a8f2f7f3b11"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Photo" })).toBeDisabled();
+  });
+
+  it("says a photo can't be shown when there is no link for it", () => {
+    render(
+      <ReviewSubmissionCard
+        submission={submission([
+          field({
+            fieldName: "upload",
+            label: "Photo",
+            inputType: "IMAGE",
+            value: "1f0e2b8a-6a5e-4c55-9d4c-0a8f2f7f3b11",
+            editable: false,
+          }),
+        ])}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("Photo (can't be shown right now)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
 });

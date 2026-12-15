@@ -30,7 +30,8 @@ function GenericTable<TableType extends string>({
   dense?: boolean;
   excludedColumns?: TableType[];
   loading?: boolean;
-  rows: Record<TableType, string | number>[];
+  // A cell is usually text; a ReactElement lets a page show e.g. a photo.
+  rows: Record<TableType, string | number | React.ReactElement>[];
   page: number;
   handleChangePage: (
     event: React.MouseEvent<HTMLButtonElement> | null,
@@ -95,7 +96,7 @@ function GenericTable<TableType extends string>({
                   {Object.entries(row).map((rowEntry, innerIdx) => {
                     const [key, value] = rowEntry as [
                       TableType,
-                      string | number,
+                      string | number | React.ReactElement,
                     ];
                     if (excludedColumns.includes(key)) return null;
                     return (
