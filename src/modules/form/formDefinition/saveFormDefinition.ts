@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { fetchResponse } from "@/libs/fetchResponse";
+import { flowHeaders } from "@/libs/userFlow";
 
 import { HandlerCatalog, HandlerCatalogResponse } from "./handlerCatalogTypes";
 
@@ -24,7 +25,8 @@ async function saveFormDefinition(
 ): Promise<Response> {
   const response = await fetch(path, {
     method,
-    headers: { "Content-Type": "application/json" },
+    // System log: the backend records the end of the open attempt.
+    headers: { "Content-Type": "application/json", ...flowHeaders() },
     body: JSON.stringify(body),
   });
   if (response.ok) return response;

@@ -122,6 +122,9 @@ function NavigationBar({ children }: { children: React.ReactNode }) {
           <AnimatedLink href={"/form"} underline={"none"} color={"white"}>
             {"Form"}
           </AnimatedLink>
+          <AnimatedLink href={"/system-log"} underline={"none"} color={"white"}>
+            {"Activity Log"}
+          </AnimatedLink>
           {canSeeHistory && (
             <AnimatedLink href={"/history"} underline={"none"} color={"white"}>
               {"History"}
@@ -199,6 +202,13 @@ function NavigationBar({ children }: { children: React.ReactNode }) {
               </AnimatedLink>
               <AnimatedLink href={"/form"} underline={"none"} color={"black"}>
                 {"Form"}
+              </AnimatedLink>
+              <AnimatedLink
+                href={"/system-log"}
+                underline={"none"}
+                color={"black"}
+              >
+                {"Activity Log"}
               </AnimatedLink>
               {canSeeHistory && (
                 <AnimatedLink

@@ -1,6 +1,7 @@
 import "client-only";
 
 import { fetchResponse } from "@/libs/fetchResponse";
+import { UserFlow } from "@/libs/userFlow";
 
 type ResearcherSignupForm = {
   signupCode: string;
@@ -31,6 +32,10 @@ async function postOrThrow(path: string, body: unknown): Promise<void> {
 const clientAuthApi = {
   /** `username` is the username or the email. */
   login: async (username: string, password: string) => {
+    // System log: one attempt from the first try until signed in.
+    const open = UserFlow.current();
+    const flow = open?.name === "login" ? open : UserFlow.start("login");
+    flow.enter("credentials");
     try {
       const response = await fetchResponse("/api/v1/login", {
         method: "POST",
@@ -42,8 +47,10 @@ const clientAuthApi = {
       if (!response) {
         throw new Error("can't log in");
       }
+      flow.finished();
       return true;
     } catch (e) {
+      flow.error("login_failed");
       console.error(
         e instanceof Error ? `${e.name}: ${e.message}` : "Unknown Error",
       );

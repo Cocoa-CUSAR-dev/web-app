@@ -31,6 +31,7 @@ const backendGroups = [
   "forms",
   "analytics",
   "reports",
+  "system-log",
 ] as const;
 
 type BackendGroup = (typeof backendGroups)[number];
@@ -151,6 +152,34 @@ const backendEndpoints = {
         }time-series/${mode}?from=${from}&to=${to}`,
       ),
   },
+  // System log: events in, settings, and the Live and Analysis pages.
+  systemLog: {
+    events: endpoint("system-log", "/api/v1/system-log/events"),
+    config: endpoint("system-log", "/api/v1/system-log/config"),
+    settings: endpoint("system-log", "/api/v1/system-log/settings"),
+    setting: (key: string) =>
+      endpoint(
+        "system-log",
+        `/api/v1/system-log/settings/${encodeURIComponent(key)}`,
+      ),
+    live: (suffix = "") =>
+      endpoint("system-log", `/api/v1/system-log/live${suffix}`),
+    personEvents: (userId: string) =>
+      endpoint(
+        "system-log",
+        `/api/v1/system-log/live/${encodeURIComponent(userId)}/events`,
+      ),
+    health: endpoint("system-log", "/api/v1/system-log/health"),
+    flowRuns: (suffix = "") =>
+      endpoint("system-log", `/api/v1/system-log/flow-runs${suffix}`),
+    flowRunEvents: (flowId: string) =>
+      endpoint(
+        "system-log",
+        `/api/v1/system-log/flow-runs/${encodeURIComponent(flowId)}/events`,
+      ),
+    appLog: (suffix = "") =>
+      endpoint("system-log", `/api/v1/system-log/app-log${suffix}`),
+  },
   reports: {
     rawData: (suffix = "") =>
       endpoint("reports", `/api/v1/reports/raw-data${suffix}`),
@@ -159,7 +188,8 @@ const backendEndpoints = {
 
 // `BACKEND_URL_AUTH`, `BACKEND_URL_TASKS`, ... or else `BACKEND_URL`.
 function backendUrlFor(group: BackendGroup): string | undefined {
-  const override = process.env[`BACKEND_URL_${group.toUpperCase()}`];
+  const name = group.toUpperCase().replace("-", "_");
+  const override = process.env[`BACKEND_URL_${name}`];
   return override || backendUrl;
 }
 

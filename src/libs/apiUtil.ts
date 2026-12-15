@@ -34,6 +34,19 @@ function handleApiError(e: unknown) {
 // here. Assumes checkTokenPresence(req) has
 // already been called -- callers still own that check and its ordering
 // relative to their own request validation.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// System log: tell the backend this came from the web, and which attempt is
+// open (X-Flow-Id, set by fetchResponse), so it can record the attempt's end
+// when the save arrives. Anything that is not a UUID is not passed on.
+function systemLogHeaders(req: NextRequest): Record<string, string> {
+  const flowId = req.headers.get("X-Flow-Id")?.trim();
+  return {
+    "X-Client": "web",
+    ...(flowId && UUID.test(flowId) ? { "X-Flow-Id": flowId } : {}),
+  };
+}
+
 async function proxyToBackend<T>(
   req: NextRequest,
   endpoint: BackendEndpoint,
@@ -45,6 +58,7 @@ async function proxyToBackend<T>(
     headers: {
       "Content-Type": "application/json",
       Authorization: bearer(token!.value),
+      ...systemLogHeaders(req),
     },
     body: init?.body,
   });
@@ -126,5 +140,6 @@ export {
   isValueResponse,
   proxyToBackend,
   proxyValueToBackend,
+  systemLogHeaders,
   valueResponse,
 };

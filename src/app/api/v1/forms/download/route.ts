@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 
 import { backendEndpoints, backendHref, tokenName } from "@/core/constants";
 import { HttpError } from "@/core/error";
-import { apiErrorResponse, checkTokenPresence } from "@/libs/apiUtil";
+import {
+  apiErrorResponse,
+  checkTokenPresence,
+  systemLogHeaders,
+} from "@/libs/apiUtil";
 import { bearer, readBackendError } from "@/libs/backendSession";
 
 // Not migrated to proxyToBackend: this streams the raw response body
@@ -26,6 +30,7 @@ async function GET(req: NextRequest) {
         method: "GET",
         headers: {
           Authorization: bearer(token!.value),
+          ...systemLogHeaders(req),
         },
       },
     );

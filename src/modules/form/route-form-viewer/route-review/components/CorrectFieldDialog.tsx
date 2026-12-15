@@ -15,6 +15,8 @@ import {
 import { useState } from "react";
 
 import { CustomToast } from "@/components/utility/CustomToast";
+import { useUserFlow } from "@/hooks/useUserFlow";
+import { flowHeaders } from "@/libs/userFlow";
 
 import { ChoiceMap, CorrectFieldResponse, ReviewField } from "../reviewTypes";
 import {
@@ -73,6 +75,11 @@ function CorrectFieldForm({
   const [reason, setReason] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // System log: this correction is one review_correct attempt.
+  const flow = useUserFlow("review_correct", {
+    formId,
+    step: `field:${field.fieldName}`,
+  });
 
   const unchanged = draft.trim() === (field.value ?? "").trim();
   const error = draftError(field.inputType, draft);
@@ -96,7 +103,7 @@ function CorrectFieldForm({
         )}/fields/${encodeURIComponent(field.fieldName)}`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...flowHeaders() },
           body: JSON.stringify({
             value: draft.trim(),
             reason: reason.trim() || undefined,
@@ -108,14 +115,17 @@ function CorrectFieldForm({
         setServerError(
           body?.error ?? "Could not save the correction. Please try again.",
         );
+        flow.current?.error("rejected", response.status);
         return;
       }
       // CustomToast stays up forever unless told otherwise.
+      flow.current?.finished();
       CustomToast.success("Correction saved", undefined, { duration: 3000 });
       onSaved(responseId, (body as CorrectFieldResponse).value);
     } catch (e) {
       console.error(e);
       setServerError("Could not reach the server. Please try again.");
+      flow.current?.error("network");
     } finally {
       setSaving(false);
     }

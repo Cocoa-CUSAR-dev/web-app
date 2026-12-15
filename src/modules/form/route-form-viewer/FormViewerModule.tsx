@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CustomToast } from "@/components/utility/CustomToast";
 import { fetchResponse } from "@/libs/fetchResponse";
 import { handleFileResponseXlsx } from "@/libs/handleFileResponse";
+import { UserFlow } from "@/libs/userFlow";
 
 import type { TaskObject, TasksResponse } from "./route-id/formViewerIdTypes";
 
@@ -47,6 +48,10 @@ function FormViewerModule() {
   }, [isHarvestSelected, isFarmSelected]);
 
   const handleDownload = useCallback(async () => {
+    // System log: the download is a short attempt of its own.
+    const flow = UserFlow.start("export_report", {
+      props: { sheets: queryParameter || "ALL" },
+    });
     try {
       setIsDownloading(true);
       const response = await fetchResponse(
@@ -56,8 +61,10 @@ function FormViewerModule() {
         },
       );
       await handleFileResponseXlsx(response);
+      flow.finished();
     } catch (e) {
       console.error(e);
+      flow.error("download_failed");
       CustomToast.error("Download Error: please try again in a second");
     } finally {
       setIsDownloading(false);
