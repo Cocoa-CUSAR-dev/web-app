@@ -238,7 +238,7 @@ function NavigationBar({ children }: { children: React.ReactNode }) {
           color={"white"}
           id={"navbar-home-link"}
         >
-          {"Reseacher App"}
+          {"Researcher App"}
         </AnimatedLink>
         {desktopMenu}
         {mobileMenu}
