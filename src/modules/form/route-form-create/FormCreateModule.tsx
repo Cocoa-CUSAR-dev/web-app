@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CustomToast } from "@/components/utility/CustomToast";
 import { useAuthInfo } from "@/hooks/useAuthInfo";
+import { useUserFlow } from "@/hooks/useUserFlow";
 import { fetchResponse } from "@/libs/fetchResponse";
 
 import {
@@ -285,8 +286,20 @@ function FormCreateModule({
     recurrenceError(recurrence, openAt, closeAt) === null;
 
   // #region submit
+  const flow = useUserFlow("create_form", { step: "details" });
   const handleSubmit = useCallback(async () => {
-    if (!isFormValid) return;
+    if (!isFormValid) {
+      // Names of what is missing and the kinds of problem, never the text.
+      flow.current?.invalid([
+        ...(title.trim() ? [] : ["title"]),
+        ...(handler.trim() ? [] : ["handler"]),
+        ...(openAt ? [] : ["openAt"]),
+        ...(closeAt ? [] : ["closeAt"]),
+        ...problems.map((p) => p.kind),
+      ]);
+      return;
+    }
+    flow.current?.enter("save");
     if (toastIdRef.current) {
       CustomToast.dismiss(toastIdRef.current);
     }
@@ -339,9 +352,11 @@ function FormCreateModule({
         },
       );
       await response.json();
+      flow.current?.finished();
       router.push("/form/form-edit");
     } catch (e) {
       console.error(e);
+      flow.current?.error("save_failed");
       if (e instanceof FormSaveError) setSaveErrors(e.messages);
     } finally {
       setBoxLoading(false);
@@ -349,10 +364,12 @@ function FormCreateModule({
   }, [
     closeAt,
     description,
+    flow,
     handler,
     isFormValid,
     isMultipleSubmit,
     openAt,
+    problems,
     recipients,
     recurrence,
     reminder,

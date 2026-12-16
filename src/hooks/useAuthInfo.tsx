@@ -1,9 +1,16 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+} from "react";
 
 import type { AuthInfoContextType, AuthResponseType } from "@/core/types";
 import { fetchResponse } from "@/libs/fetchResponse";
+import { identifyReplay } from "@/libs/replay";
 
 const AuthInfoContext = createContext<AuthInfoContextType | null>(null);
 
@@ -28,6 +35,11 @@ function AuthInfoProvider({
       return false;
     }
   }, []);
+
+  // Session replay, when on: by user id only.
+  useEffect(() => {
+    void identifyReplay(value?.userId);
+  }, [value?.userId]);
 
   const contextValue = useMemo<AuthInfoContextType | null>(() => {
     if (!value) return { logout, isAuthenticated: false };

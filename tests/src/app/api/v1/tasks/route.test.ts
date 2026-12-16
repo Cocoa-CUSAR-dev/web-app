@@ -38,6 +38,7 @@ describe("GET /api/v1/tasks", () => {
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer t",
+          "X-Client": "web",
         },
       }),
     );

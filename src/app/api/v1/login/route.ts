@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { backendEndpoints, backendHref } from "@/core/constants";
 import { HttpError } from "@/core/error";
 import { LoginRequestType } from "@/core/types";
-import { apiErrorResponse } from "@/libs/apiUtil";
+import { apiErrorResponse, systemLogHeaders } from "@/libs/apiUtil";
 import {
   readBackendError,
   setSessionCookies,
@@ -28,6 +28,7 @@ async function POST(req: NextRequest) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...systemLogHeaders(req),
         },
         body: JSON.stringify({
           username,

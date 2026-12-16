@@ -1,6 +1,7 @@
 import { httpValidStatuses } from "@/core/constants";
 import { HttpError } from "@/core/error";
 import { FetchOption, QueryParams } from "@/core/types";
+import { flowHeaders } from "@/libs/userFlow";
 
 const defaultHeaders = {
   headers: {
@@ -13,10 +14,11 @@ async function fetchResponse(path: string, fetchOption: FetchOption) {
   const body = "body" in fetchOption ? fetchOption.body : undefined;
   const encodedQueryParams = queryParams ? encodeQueryParams(queryParams) : "";
   const finalPath = path + encodedQueryParams;
+  const finalHeaders = withFlowHeaders(headers ?? defaultHeaders.headers);
   try {
     const response = await fetch(finalPath, {
       method: method,
-      headers: headers ?? defaultHeaders.headers,
+      headers: finalHeaders,
       body: body,
       signal,
     });
@@ -41,6 +43,19 @@ async function fetchResponse(path: string, fetchOption: FetchOption) {
     }
     throw e;
   }
+}
+
+// System log: the open attempt's id, so the backend can record its end.
+// Headers are passed on as given when no attempt is open.
+function withFlowHeaders(headers: HeadersInit): HeadersInit {
+  const extra = flowHeaders();
+  if (Object.keys(extra).length === 0) return headers;
+  if (headers instanceof Headers || Array.isArray(headers)) {
+    const merged = new Headers(headers);
+    Object.entries(extra).forEach(([k, v]) => merged.set(k, v));
+    return merged;
+  }
+  return { ...headers, ...extra };
 }
 
 function encodeQueryParams(queryParams: QueryParams) {
