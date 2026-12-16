@@ -20,6 +20,9 @@ type ReviewField = {
   // A choice answer's name; `value` keeps the stored id. null for other
   // questions, or an id with no choice behind it (docs-and-plan#346).
   valueLabel?: string | null;
+  // A photo answer's short-lived link; only photo answers carry it
+  // (docs-and-plan#391). A photo is never editable here.
+  imageUrl?: string | null;
 };
 
 type ReviewSubmission = {

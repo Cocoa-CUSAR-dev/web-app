@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { CustomToast } from "@/components/utility/CustomToast";
 import { fetchResponse } from "@/libs/fetchResponse";
 
+import PhotoAnswer from "../components/PhotoAnswer";
 import FormFieldMapTab from "./components/FormFieldMapTab";
 import ResponseTableModule from "./components/ResponseTable";
 import { TaskResponseResponse } from "./formViewerIdTypes";
@@ -60,18 +61,27 @@ function FormViewerIdModule({ formId }: { formId: string }) {
         }
         const { value } = await response.json();
         // answerLabel: a choice answer's name (a farm's name for its id),
-        // null for other questions (docs-and-plan#346).
+        // null for other questions (docs-and-plan#346). imageUrl: a photo
+        // answer's signed link, only on photo answers (docs-and-plan#391).
         type Answer = {
           fullName: string;
           answer: string;
           answerLabel?: string | null;
+          imageUrl?: string | null;
         };
         const formattedResponsesObj = value.map(
           (v: { questionTitle: string; answers: Answer[] }) => ({
             questionTitle: v.questionTitle,
             answers: v.answers.map((a: Answer) => ({
               "Full Name": a.fullName,
-              Answer: a.answerLabel ?? a.answer,
+              Answer: a.imageUrl ? (
+                <PhotoAnswer
+                  url={a.imageUrl}
+                  alt={`${v.questionTitle} - ${a.fullName}`}
+                />
+              ) : (
+                (a.answerLabel ?? a.answer)
+              ),
             })),
           }),
         );

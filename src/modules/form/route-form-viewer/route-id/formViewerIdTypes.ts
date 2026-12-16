@@ -2,7 +2,8 @@ import { DefaultResponseType } from "@/core/types";
 
 interface AnswerRow {
   "Full Name": string;
-  Answer: string;
+  // Text, or a photo preview for a photo question (docs-and-plan#391).
+  Answer: string | React.ReactElement;
 }
 
 type TaskObject = {
