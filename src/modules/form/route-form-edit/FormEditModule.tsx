@@ -351,7 +351,8 @@ function FormEditModule() {
     return (
       <FormControl
         sx={{
-          flex: "1",
+          flex: "1 1 12rem",
+          minWidth: "12rem",
         }}
         size={"small"}
       >
@@ -436,8 +437,15 @@ function FormEditModule() {
         {"Form Edit"}
       </Typography>
       {formNameId ? (
-        <Stack direction={"row"} spacing={2} alignItems={"center"}>
-          <Typography>{"กรุณาเลือกฟอร์ม"}</Typography>
+        <Stack
+          direction={"row"}
+          spacing={2}
+          alignItems={"center"}
+          flexWrap={"wrap"}
+          useFlexGap
+          sx={{ "& .MuiButton-root": { whiteSpace: "nowrap" } }}
+        >
+          <Typography whiteSpace={"nowrap"}>{"กรุณาเลือกฟอร์ม"}</Typography>
           {formSelect}
           <Button
             variant={"outlined"}

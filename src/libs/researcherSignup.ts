@@ -5,7 +5,7 @@ import { HttpError } from "@/core/error";
 import { readBackendError, type TokenPair } from "@/libs/backendSession";
 
 // Researchers sign themselves up with a code the project team gives out
-// (backend-hub's RESEARCHER_SIGNUP_CODE). The backend adds the researcher
+// (set by an admin in Activity Log > Settings). The backend adds the researcher
 // role with POST /me/roles/researcher and answers with a new token pair that
 // already holds the role. Used by sign-up (a new account) and by "become a
 // researcher" (someone already signed in, e.g. a farmer).

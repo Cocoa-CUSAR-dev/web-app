@@ -478,7 +478,12 @@ function SectionQuestionEditor({
                       onFix={fixDependency}
                     />
 
-                    <Stack direction={"row"} spacing={2} flexWrap={"wrap"}>
+                    <Stack
+                      direction={"row"}
+                      spacing={2}
+                      flexWrap={"wrap"}
+                      useFlexGap
+                    >
                       <FormControlLabel
                         control={
                           <Checkbox

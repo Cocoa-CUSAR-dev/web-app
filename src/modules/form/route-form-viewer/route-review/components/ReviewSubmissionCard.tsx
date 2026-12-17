@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Box,
   Button,
   Chip,
   Divider,
@@ -10,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 
+import PhotoAnswer from "../../components/PhotoAnswer";
 import { ReviewField, ReviewSubmission } from "../reviewTypes";
 import {
   aiFieldCount,
@@ -71,9 +73,20 @@ function ReviewSubmissionCard({
               >
                 {field.label}
               </Typography>
-              <Typography sx={{ flex: 1, wordBreak: "break-word" }}>
-                {field.valueLabel ?? field.value ?? "-"}
-              </Typography>
+              {field.imageUrl ? (
+                <Box sx={{ flex: 1 }}>
+                  <PhotoAnswer
+                    url={field.imageUrl}
+                    alt={`${field.label} - ${submission.submitter}`}
+                  />
+                </Box>
+              ) : (
+                <Typography sx={{ flex: 1, wordBreak: "break-word" }}>
+                  {field.inputType === "IMAGE" && field.value
+                    ? "Photo (can't be shown right now)"
+                    : (field.valueLabel ?? field.value ?? "-")}
+                </Typography>
+              )}
               <Stack direction={"row"} spacing={1} alignItems={"center"}>
                 {label && (
                   <Chip
