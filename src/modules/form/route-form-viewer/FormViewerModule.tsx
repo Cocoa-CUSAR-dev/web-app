@@ -5,235 +5,23 @@ import {
   alpha,
   Box,
   Button,
-  Checkbox,
   Divider,
-  FormControlLabel,
-  FormGroup,
   Link,
   Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { CustomToast } from "@/components/utility/CustomToast";
 import { fetchResponse } from "@/libs/fetchResponse";
-import { handleFileResponseXlsx } from "@/libs/handleFileResponse";
-import { UserFlow } from "@/libs/userFlow";
 
 import type { TaskObject, TasksResponse } from "./route-id/formViewerIdTypes";
 
 function FormViewerModule() {
   // #region states
-  const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const [tasks, setTasks] = useState<TaskObject[]>([]);
-
-  // #region form download
-  const [isHarvestSelected, setIsHarvestSelected] = useState<boolean>(false);
-  const [isFarmSelected, setIsFarmSelected] = useState<boolean>(false);
-
-  const queryParameter = useMemo(() => {
-    if (isHarvestSelected && isFarmSelected) {
-      return "?sheets=HARVEST,FARM";
-    }
-    if (isHarvestSelected) {
-      return "?sheets=HARVEST";
-    }
-    if (isFarmSelected) {
-      return "?sheets=FARM";
-    }
-    return "";
-  }, [isHarvestSelected, isFarmSelected]);
-
-  const handleDownload = useCallback(async () => {
-    // System log: the download is a short attempt of its own.
-    const flow = UserFlow.start("export_report", {
-      props: { sheets: queryParameter || "ALL" },
-    });
-    try {
-      setIsDownloading(true);
-      const response = await fetchResponse(
-        `/api/v1/forms/download${queryParameter}`,
-        {
-          method: "GET",
-        },
-      );
-      await handleFileResponseXlsx(response);
-      flow.finished();
-    } catch (e) {
-      console.error(e);
-      flow.error("download_failed");
-      CustomToast.error("Download Error: please try again in a second");
-    } finally {
-      setIsDownloading(false);
-    }
-  }, [queryParameter]);
-
-  const handleAllChange = useCallback(() => {
-    if (isHarvestSelected !== isFarmSelected) {
-      setIsHarvestSelected(false);
-      setIsFarmSelected(false);
-      return;
-    }
-
-    if (isHarvestSelected && isFarmSelected) {
-      setIsHarvestSelected(false);
-      setIsFarmSelected(false);
-      return;
-    }
-
-    if (!isHarvestSelected && !isFarmSelected) {
-      setIsHarvestSelected(true);
-      setIsFarmSelected(true);
-      return;
-    }
-  }, [isFarmSelected, isHarvestSelected]);
-
-  const formDownloadButton = useMemo(() => {
-    return (
-      <>
-        <Button
-          variant={"contained"}
-          disabled={isDownloading || (!isHarvestSelected && !isFarmSelected)}
-          disableElevation={true}
-          disableRipple={true}
-          onClick={handleDownload}
-          endIcon={<FileDownloadRounded />}
-          sx={{
-            display: {
-              xs: "none",
-              sm: "inline-flex",
-            },
-          }}
-        >
-          {"Form Response Download"}
-        </Button>
-        <Button
-          variant={"contained"}
-          disabled={isDownloading || (!isHarvestSelected && !isFarmSelected)}
-          disableElevation={true}
-          disableRipple={true}
-          onClick={handleDownload}
-          endIcon={<FileDownloadRounded />}
-          sx={{
-            display: {
-              xs: "inline-flex",
-              sm: "none",
-            },
-          }}
-        >
-          {"Form"}
-        </Button>
-      </>
-    );
-  }, [handleDownload, isDownloading, isFarmSelected, isHarvestSelected]);
-
-  const formDownloadOptionCheckboxes = useMemo(() => {
-    return (
-      <Stack
-        direction={{
-          xs: "column",
-          sm: "row",
-        }}
-        spacing={{
-          xs: 1,
-          md: 3,
-        }}
-      >
-        <FormGroup
-          id={"form-download-checkbox-group"}
-          sx={{
-            flexDirection: {
-              xs: "column",
-              sm: "row",
-            },
-          }}
-        >
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isHarvestSelected && isFarmSelected}
-                indeterminate={isHarvestSelected !== isFarmSelected}
-                onChange={handleAllChange}
-                sx={{
-                  padding: "0.25rem",
-                }}
-              />
-            }
-            label={"All"}
-            slotProps={{
-              typography: {
-                variant: "caption",
-              },
-            }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isHarvestSelected}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setIsHarvestSelected(e.target.checked);
-                }}
-                sx={{
-                  padding: "0.25rem",
-                }}
-              />
-            }
-            label={"Harvest"}
-            slotProps={{
-              typography: {
-                variant: "caption",
-              },
-            }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isFarmSelected}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setIsFarmSelected(e.target.checked);
-                }}
-                sx={{
-                  padding: "0.25rem",
-                }}
-              />
-            }
-            label={"Farm"}
-            slotProps={{
-              typography: {
-                variant: "caption",
-              },
-            }}
-          />
-        </FormGroup>
-        <FormGroup
-          sx={{
-            flexDirection: "row",
-          }}
-        >
-          <FormControlLabel
-            control={
-              <Checkbox
-                defaultChecked
-                disabled
-                sx={{
-                  padding: "0.25rem",
-                }}
-              />
-            }
-            label={"XLSX"}
-            slotProps={{
-              typography: {
-                variant: "caption",
-              },
-            }}
-          />
-        </FormGroup>
-      </Stack>
-    );
-  }, [handleAllChange, isFarmSelected, isHarvestSelected]);
 
   useEffect(() => {
     (async () => {
@@ -302,30 +90,13 @@ function FormViewerModule() {
             height={"2px"}
             bgcolor={"divider"}
           ></Box>
-          <Stack
-            direction={"row"}
-            alignItems={"center"}
-            width={{
-              xs: "100%",
-              md: "fit-content",
-            }}
-            justifyContent={{
-              xs: "space-between",
-              md: "end",
-            }}
+          <Button
+            variant={"outlined"}
+            href={"/dashboard/download"}
+            startIcon={<FileDownloadRounded />}
           >
-            {formDownloadOptionCheckboxes}
-            <Box
-              flex={1}
-              display={{
-                md: "none",
-              }}
-              height={"2px"}
-              bgcolor={"divider"}
-              marginRight={"1rem"}
-            ></Box>
-            {formDownloadButton}
-          </Stack>
+            {"Download data"}
+          </Button>
         </Stack>
       </Stack>
       <Stack

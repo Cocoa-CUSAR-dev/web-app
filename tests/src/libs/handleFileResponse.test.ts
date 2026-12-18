@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { handleFileResponseXlsx } from "@/libs/handleFileResponse";
+import { handleFileResponseXlsx, saveXlsx } from "@/libs/handleFileResponse";
 
 function makeResponse({
   ok = true,
@@ -98,6 +98,22 @@ describe("handleFileResponseXlsx", () => {
     expect(errorSpy).toHaveBeenCalledWith(
       expect.objectContaining({ message: "HTTP 500: Server Error" }),
     );
+    expect(clickSpy).not.toHaveBeenCalled();
+  });
+
+  it("saveXlsx uses the given name, without characters Windows refuses", async () => {
+    const anchor = { click: clickSpy } as unknown as HTMLAnchorElement;
+    vi.spyOn(document, "createElement").mockReturnValue(anchor);
+
+    await saveXlsx(makeResponse(), "เก็บเกี่ยว 1/2");
+
+    expect(anchor.download).toBe("เก็บเกี่ยว 1 2.xlsx");
+  });
+
+  it("saveXlsx throws on an error answer, so the page can say so", async () => {
+    await expect(
+      saveXlsx(makeResponse({ ok: false, status: 500 })),
+    ).rejects.toThrow("HTTP 500");
     expect(clickSpy).not.toHaveBeenCalled();
   });
 });

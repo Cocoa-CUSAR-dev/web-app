@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { CustomToast } from "@/components/utility/CustomToast";
 import { fetchResponse } from "@/libs/fetchResponse";
 
+import ExportAnswersButton from "../components/ExportAnswersButton";
 import PhotoAnswer from "../components/PhotoAnswer";
 import FormFieldMapTab from "./components/FormFieldMapTab";
 import ResponseTableModule from "./components/ResponseTable";
@@ -180,13 +181,22 @@ function FormViewerIdModule({ formId }: { formId: string }) {
             </Box>
           )}
         </Stack>
-        <Button
-          variant={"contained"}
-          sx={{ flexShrink: 0 }}
-          onClick={() => router.push(`/form/form-viewer/${formId}/review`)}
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          flexShrink={0}
         >
-          {"Review & correct"}
-        </Button>
+          {responses.length > 0 && (
+            <ExportAnswersButton formId={formId} formName={taskName} />
+          )}
+          <Button
+            variant={"contained"}
+            sx={{ flexShrink: 0 }}
+            onClick={() => router.push(`/form/form-viewer/${formId}/review`)}
+          >
+            {"Review & correct"}
+          </Button>
+        </Stack>
       </Stack>
       <Stack spacing={2}>
         <Tabs value={tab} onChange={(_, value) => setTab(value)}>
