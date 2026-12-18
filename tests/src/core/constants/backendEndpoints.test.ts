@@ -167,6 +167,11 @@ describe("backendEndpoints paths", () => {
     ],
     [backendEndpoints.reports.rawData(), "reports", "/api/v1/reports/raw-data"],
     [
+      backendEndpoints.reports.formAnswers("f1"),
+      "reports",
+      "/api/v1/reports/forms/f1/answers",
+    ],
+    [
       backendEndpoints.reports.rawData("?sheets=FARM,HARVEST"),
       "reports",
       "/api/v1/reports/raw-data?sheets=FARM,HARVEST",

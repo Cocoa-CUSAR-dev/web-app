@@ -67,6 +67,21 @@ describe("GET /api/v1/forms/download", () => {
     );
   });
 
+  it("forwards the dates and options, and nothing else", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(new Blob([]), { status: 200 }));
+
+    await GET(
+      makeApiRequest(
+        "/api/v1/forms/download?sheets=FARM,PLOT&from=2031-06-01&to=2031-06-30&contacts=false&ids=true&other=1",
+        { token: "t" },
+      ),
+    );
+
+    expect(vi.mocked(fetch).mock.calls[0][0]).toMatch(
+      /\/reports\/raw-data\?sheets=FARM,PLOT&from=2031-06-01&to=2031-06-30&contacts=false&ids=true$/,
+    );
+  });
+
   it("falls back to default headers when the backend omits them", async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(new Blob([]), { status: 200 }));
 
