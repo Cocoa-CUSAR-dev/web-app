@@ -183,6 +183,11 @@ const backendEndpoints = {
   reports: {
     rawData: (suffix = "") =>
       endpoint("reports", `/api/v1/reports/raw-data${suffix}`),
+    formAnswers: (formId: string) =>
+      endpoint(
+        "reports",
+        `/api/v1/reports/forms/${encodeURIComponent(formId)}/answers`,
+      ),
   },
 };
 

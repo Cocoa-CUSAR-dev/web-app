@@ -3,6 +3,7 @@
 import {
   DoubleArrowRounded,
   ExpandMoreRounded,
+  FileDownloadRounded,
   MapRounded,
   SpaceDashboardRounded,
 } from "@mui/icons-material";
@@ -29,11 +30,12 @@ import { DashboardContent } from "../dashboardTypes";
 
 const breakpoint = "lg";
 
-// Only two top-level pages exist today (see dashboardConstants) -- keyed by
-// their last path segment, same key `sidebarContent` already derives below.
+// The top-level pages (see dashboardConstants), keyed by their last path
+// segment, same key `sidebarContent` already derives below.
 const pageIcons = {
   dashboard: SpaceDashboardRounded,
   map: MapRounded,
+  download: FileDownloadRounded,
 } as const;
 
 // Each page's sub-items are static (see dashboardConstants -- both
@@ -158,33 +160,37 @@ function DashboardSidebar() {
                 >
                   {pageLabel}
                 </Typography>
-                <IconButton
-                  size={"small"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setOpenPages((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(pageLink)) {
-                        next.delete(pageLink);
-                      } else {
-                        next.add(pageLink);
-                      }
-                      return next;
-                    });
-                  }}
-                  sx={{ padding: "0.125rem" }}
-                >
-                  <ExpandMoreRounded
-                    fontSize={"small"}
-                    sx={{
-                      color: isCurrentPage ? "primary.dark" : "text.secondary",
-                      transition: "transform 0.2s ease",
-                      transform: isOpen ? "rotate(180deg)" : "none",
+                {pageContent.length > 0 && (
+                  <IconButton
+                    size={"small"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenPages((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(pageLink)) {
+                          next.delete(pageLink);
+                        } else {
+                          next.add(pageLink);
+                        }
+                        return next;
+                      });
                     }}
-                  />
-                </IconButton>
+                    sx={{ padding: "0.125rem" }}
+                  >
+                    <ExpandMoreRounded
+                      fontSize={"small"}
+                      sx={{
+                        color: isCurrentPage
+                          ? "primary.dark"
+                          : "text.secondary",
+                        transition: "transform 0.2s ease",
+                        transform: isOpen ? "rotate(180deg)" : "none",
+                      }}
+                    />
+                  </IconButton>
+                )}
               </Stack>
-              <Collapse in={isOpen}>
+              <Collapse in={isOpen && pageContent.length > 0}>
                 <Stack
                   padding={"0.25rem 0.5rem 0.25rem 1.75rem"}
                   spacing={0.25}
