@@ -9,6 +9,10 @@ const dashboardPages = [
     label: "Dashboard Map",
     link: "/dashboard/map",
   },
+  {
+    label: "Download data",
+    link: "/dashboard/download",
+  },
 ] as const;
 
 const defaultLabels = [
